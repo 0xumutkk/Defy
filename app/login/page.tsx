@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppDispatch } from "@/store/hooks";
-import { loginStart, loginSuccess } from "@/store/authSlice";
+import { loginSuccess } from "@/store/authSlice";
+import { saveSession } from "@/lib/authStorage";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -17,9 +18,10 @@ export default function LoginPage() {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    dispatch(loginStart());
     // Replace with a real API call.
-    dispatch(loginSuccess({ email: email || "you@company.com" }));
+    const resolvedEmail = email || "you@company.com";
+    dispatch(loginSuccess({ email: resolvedEmail }));
+    saveSession(resolvedEmail);
     router.push("/dashboard");
   }
 

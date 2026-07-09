@@ -1,36 +1,38 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 interface AuthState {
-  isAuthenticated: boolean;
+  status: "checking" | "authenticated" | "unauthenticated";
   email: string | null;
-  status: "idle" | "loading";
 }
 
 const initialState: AuthState = {
-  isAuthenticated: false,
+  status: "checking",
   email: null,
-  status: "idle",
 };
 
 const authSlice = createSlice({
   name: "auth",
   initialState,
   reducers: {
-    loginStart(state) {
-      state.status = "loading";
-    },
     loginSuccess(state, action: PayloadAction<{ email: string }>) {
-      state.isAuthenticated = true;
+      state.status = "authenticated";
       state.email = action.payload.email;
-      state.status = "idle";
     },
     logout(state) {
-      state.isAuthenticated = false;
+      state.status = "unauthenticated";
       state.email = null;
-      state.status = "idle";
+    },
+    sessionRestored(state, action: PayloadAction<{ email: string } | null>) {
+      if (action.payload) {
+        state.status = "authenticated";
+        state.email = action.payload.email;
+      } else {
+        state.status = "unauthenticated";
+        state.email = null;
+      }
     },
   },
 });
 
-export const { loginStart, loginSuccess, logout } = authSlice.actions;
+export const { loginSuccess, logout, sessionRestored } = authSlice.actions;
 export default authSlice.reducer;

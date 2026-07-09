@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useAppSelector, useAppDispatch } from "@/store/hooks";
+import { useAppDispatch } from "@/store/hooks";
 import { logout } from "@/store/authSlice";
+import { useAuth } from "@/hooks/useAuth";
+import { clearSession } from "@/lib/authStorage";
 import { Button } from "@/components/ui/button";
 
 const NAV_ITEMS = [
@@ -18,14 +20,14 @@ const NAV_ITEMS = [
 export default function DashboardPage() {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const { isAuthenticated, email } = useAppSelector((s) => s.auth);
+  const { status, email } = useAuth();
   const [activeItem, setActiveItem] = useState("Dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
   useEffect(() => {
-    if (!isAuthenticated) router.replace("/login");
-  }, [isAuthenticated, router]);
+    if (status === "unauthenticated") router.replace("/login");
+  }, [status, router]);
 
   useEffect(() => {
     if (!profileMenuOpen) return;
@@ -38,7 +40,7 @@ export default function DashboardPage() {
     return () => document.removeEventListener("click", handleClickOutside);
   }, [profileMenuOpen]);
 
-  if (!isAuthenticated) return null;
+  if (status !== "authenticated") return null;
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[#f7f9fb]">
@@ -167,7 +169,10 @@ export default function DashboardPage() {
                   <div className="my-1 border-t border-slate-100" />
                   <button
                     type="button"
-                    onClick={() => dispatch(logout())}
+                    onClick={() => {
+                      dispatch(logout());
+                      clearSession();
+                    }}
                     className="flex w-full items-center px-3.5 py-2 text-left text-[13px] font-medium text-red-600 hover:bg-red-50"
                   >
                     Log out
