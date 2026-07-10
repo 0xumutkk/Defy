@@ -70,14 +70,8 @@ export default function LoginPage() {
       {/* Form panel */}
       <div className="flex flex-1 items-center justify-center p-12">
         <form onSubmit={handleSubmit} className="w-full max-w-[320px]">
-          <p className="mb-1.5 font-manrope text-2xl font-bold tracking-tight text-slate-900">
+          <p className="mb-7 font-manrope text-2xl font-bold tracking-tight text-slate-900">
             Sign in
-          </p>
-          <p className="mb-7 text-sm text-slate-500">
-            New here?{" "}
-            <a href="#" className="font-semibold text-brand hover:text-brand-600">
-              Create an account
-            </a>
           </p>
 
           <Label htmlFor="email">Email</Label>
@@ -113,18 +107,8 @@ export default function LoginPage() {
             </p>
           )}
 
-          <Button type="submit" className="mb-3.5" disabled={submitting}>
+          <Button type="submit" disabled={submitting}>
             {submitting ? "Signing in…" : "Sign in"}
-          </Button>
-
-          <div className="my-3.5 flex items-center gap-2.5">
-            <div className="h-px flex-1 bg-slate-200" />
-            <span className="text-xs text-slate-400">or</span>
-            <div className="h-px flex-1 bg-slate-200" />
-          </div>
-
-          <Button type="button" variant="outline">
-            Email me a magic link
           </Button>
         </form>
       </div>
