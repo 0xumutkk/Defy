@@ -30,11 +30,24 @@ export async function forgotPasswordRequest(email: string): Promise<void> {
   const res = await fetch(`${BASE_URL}/forgot`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, platform: "vera" }),
+    body: JSON.stringify({ email }),
   });
 
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as Partial<ApiErrorResponse>;
     throw new Error(body.message || "Request failed");
+  }
+}
+
+export async function resetPasswordRequest(token: string, password: string): Promise<void> {
+  const res = await fetch(`${BASE_URL}/password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, password }),
+  });
+
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as Partial<ApiErrorResponse>;
+    throw new Error(body.message || "Reset failed");
   }
 }
