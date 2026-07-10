@@ -9,20 +9,31 @@ import { Label } from "@/components/ui/label";
 import { useAppDispatch } from "@/store/hooks";
 import { loginSuccess } from "@/store/authSlice";
 import { saveSession } from "@/lib/authStorage";
+import { loginRequest } from "@/lib/api/auth";
+import { decodeToken } from "@/lib/jwt";
 
 export default function LoginPage() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    // Replace with a real API call.
-    const resolvedEmail = email || "you@company.com";
-    dispatch(loginSuccess({ email: resolvedEmail }));
-    saveSession(resolvedEmail);
-    router.push("/dashboard");
+    setError(null);
+    setSubmitting(true);
+    try {
+      const token = await loginRequest(email, password);
+      const decoded = decodeToken(token);
+      dispatch(loginSuccess({ token, email: decoded?.email ?? email }));
+      saveSession(token);
+      router.push("/dashboard");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Login failed");
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -83,7 +94,7 @@ export default function LoginPage() {
             <Label htmlFor="password" className="mb-0">
               Password
             </Label>
-            <a href="#" className="text-xs text-brand hover:text-brand-600">
+            <a href="/forgot-password" className="text-xs text-brand hover:text-brand-600">
               Forgot?
             </a>
           </div>
@@ -96,8 +107,14 @@ export default function LoginPage() {
             onChange={(e) => setPassword(e.target.value)}
           />
 
-          <Button type="submit" className="mb-3.5">
-            Sign in
+          {error && (
+            <p className="mb-3.5 text-sm text-red-600" role="alert">
+              {error}
+            </p>
+          )}
+
+          <Button type="submit" className="mb-3.5" disabled={submitting}>
+            {submitting ? "Signing in…" : "Sign in"}
           </Button>
 
           <div className="my-3.5 flex items-center gap-2.5">
