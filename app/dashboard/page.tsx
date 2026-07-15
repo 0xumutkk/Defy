@@ -8,9 +8,11 @@ import { logout } from "@/store/authSlice";
 import { useAuth } from "@/hooks/useAuth";
 import { clearSession } from "@/lib/authStorage";
 import { Button } from "@/components/ui/button";
+import { InvestigationGraph } from "@/components/investigations/InvestigationGraph";
 
 const NAV_ITEMS = [
   { icon: "📊", label: "Dashboard" },
+  { icon: "🔎", label: "Investigations" },
   { icon: "📁", label: "Projects" },
   { icon: "📄", label: "Reports" },
   { icon: "🕒", label: "Activity" },
@@ -183,31 +185,47 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-9">
-          <div className="mb-7">
-            <p className="mb-1 font-manrope text-2xl font-bold tracking-tight text-slate-900">
-              {activeItem}
-            </p>
-            <p className="text-sm text-slate-500">
-              You&apos;re signed in — this workspace is empty for now
-            </p>
-          </div>
-
-          <div className="flex h-[calc(100%-70px)] items-center justify-center rounded-2xl border-[1.5px] border-dashed border-slate-200 bg-white">
-            <div className="max-w-xs text-center">
-              <div className="mx-auto mb-4.5 flex h-13 w-13 items-center justify-center rounded-2xl bg-brand-50">
-                <div className="h-5 w-5 rounded-md border-2 border-dashed border-brand" />
-              </div>
-              <p className="mb-1.5 font-manrope text-base font-semibold text-slate-800">
-                Nothing here yet
+        {activeItem === "Investigations" ? (
+          <div className="flex flex-1 flex-col overflow-hidden p-9">
+            <div className="mb-5 flex-none">
+              <p className="mb-1 font-manrope text-2xl font-bold tracking-tight text-slate-900">
+                Investigations
               </p>
-              <p className="mb-5 text-[13.5px] leading-relaxed text-slate-500">
-                Create your first project to start seeing activity in this space.
+              <p className="text-sm text-slate-500">
+                Sample wallet graph built from tx data — amounts are aggregated per wallet pair
               </p>
-              <Button className="w-auto px-5">+ Create project</Button>
+            </div>
+            <div className="min-h-0 flex-1">
+              <InvestigationGraph />
             </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex-1 overflow-y-auto p-9">
+            <div className="mb-7">
+              <p className="mb-1 font-manrope text-2xl font-bold tracking-tight text-slate-900">
+                {activeItem}
+              </p>
+              <p className="text-sm text-slate-500">
+                You&apos;re signed in — this workspace is empty for now
+              </p>
+            </div>
+
+            <div className="flex h-[calc(100%-70px)] items-center justify-center rounded-2xl border-[1.5px] border-dashed border-slate-200 bg-white">
+              <div className="max-w-xs text-center">
+                <div className="mx-auto mb-4.5 flex h-13 w-13 items-center justify-center rounded-2xl bg-brand-50">
+                  <div className="h-5 w-5 rounded-md border-2 border-dashed border-brand" />
+                </div>
+                <p className="mb-1.5 font-manrope text-base font-semibold text-slate-800">
+                  Nothing here yet
+                </p>
+                <p className="mb-5 text-[13.5px] leading-relaxed text-slate-500">
+                  Create your first project to start seeing activity in this space.
+                </p>
+                <Button className="w-auto px-5">+ Create project</Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
