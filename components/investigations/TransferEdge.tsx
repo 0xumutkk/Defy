@@ -47,7 +47,9 @@ function TransferEdge({ id, source, target, data, style, markerStart, markerEnd,
         markerStart={markerStart}
         markerEnd={markerEnd}
         style={{
-          stroke: selected ? "#00aced" : "#7d8899",
+          // Risk color is precomputed in the adapter (single source of truth,
+          // shared with the marker's own color so line and arrowhead match).
+          stroke: selected ? "#00aced" : transfer?.color ?? "#94a3b8",
           strokeWidth: selected ? strokeWidth + 0.5 : strokeWidth,
           ...(style as CSSProperties),
         }}

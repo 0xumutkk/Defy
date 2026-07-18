@@ -1,5 +1,12 @@
 export type WalletShape = "circle" | "star";
 
+/**
+ * "risky" wins even if the wallet also carries safe tags; "safe" means at
+ * least one recognized safe tag and no risky ones; "neutral" means no tags
+ * (or only unrecognized ones) — see RISKY_TAGS/SAFE_TAGS in adapter.ts.
+ */
+export type WalletRiskStatus = "risky" | "safe" | "neutral";
+
 export interface WalletNodeData extends Record<string, unknown> {
   address: string;
   label: string;
@@ -7,6 +14,7 @@ export interface WalletNodeData extends Record<string, unknown> {
   color: string;
   shape: WalletShape;
   tags?: string[];
+  riskStatus: WalletRiskStatus;
 }
 
 export interface TransferEdgeData extends Record<string, unknown> {
@@ -17,6 +25,8 @@ export interface TransferEdgeData extends Record<string, unknown> {
   /** Present only when txs also flow edge.target -> edge.source, rendered at the start-arrow end. */
   reverseAmount?: number;
   reverseTxCount?: number;
+  /** Hex stroke color derived from both endpoints' risk status (see adapter.ts). */
+  color: string;
 }
 
 export interface RawTx {

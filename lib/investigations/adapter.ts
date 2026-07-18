@@ -5,8 +5,74 @@ import {
   RawGraphNode,
   TransferEdgeData,
   WalletNodeData,
+  WalletRiskStatus,
   WalletShape,
 } from "./types";
+
+// Tag vocabulary used to classify a wallet's risk status. A wallet carrying
+// any risky tag is "risky" even if it also carries safe tags; "safe" needs
+// at least one recognized safe tag and zero risky ones; anything else
+// (no tags, or only unrecognized ones) is "neutral".
+export const RISKY_TAGS = new Set([
+  "mixer",
+  "fake_kyc",
+  "cybercrime",
+  "new_wallet",
+  "sanctioned",
+  "financial_crime",
+  "stealing_attack",
+  "money_laundering",
+  "gambling_accounts",
+  "phishing_activities",
+  "blackmail_activities",
+  "darkweb_transactions",
+  "blacklist_tokens",
+  "ofac",
+  "terrorist_financing",
+  "ransomware",
+  "drug_vendor",
+  "scam",
+]);
+
+export const SAFE_TAGS = new Set([
+  "exchange",
+  "defi",
+  "ecommerce",
+  "dex",
+  "dapp",
+  "wallet",
+  "dao",
+  "social",
+  "airdrop",
+  "nft",
+  "fund",
+  "token",
+]);
+
+// Some contact tags carry a "direct_" qualifier (e.g. "direct_money_laundering"
+// alongside plain "exchange") — normalize it away so both forms match the
+// same vocabulary entry.
+function normalizeTag(tag: string): string {
+  return tag.toLowerCase().replace(/^direct_/, "");
+}
+
+function classifyWalletRisk(tags: string[] | undefined): WalletRiskStatus {
+  if (!tags || tags.length === 0) return "neutral";
+  const normalized = tags.map(normalizeTag);
+  if (normalized.some((tag) => RISKY_TAGS.has(tag))) return "risky";
+  if (normalized.some((tag) => SAFE_TAGS.has(tag))) return "safe";
+  return "neutral";
+}
+
+// Risky wins if either endpoint is risky. Blue covers both-safe AND
+// safe-with-untagged (no risky endpoint, at least one recognized-safe one).
+// Gray is left only for two untagged/unrecognized endpoints with no safe or
+// risky tag at all.
+function edgeColorForRisk(a: WalletRiskStatus, b: WalletRiskStatus): string {
+  if (a === "risky" || b === "risky") return "#ef4444"; // red-500
+  if (a === "safe" || b === "safe") return "#3b82f6"; // blue-500
+  return "#94a3b8"; // slate-400
+}
 
 function shortenAddress(address: string): string {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
@@ -62,6 +128,7 @@ export function buildInvestigationGraph(payload: InvestigationPayload): {
         color: graphEntry?.color || "",
         shape: (graphEntry?.shape === "star" ? "star" : "circle") as WalletShape,
         tags: contact?.tags,
+        riskStatus: classifyWalletRisk(contact?.tags),
       },
     };
   });
@@ -101,6 +168,7 @@ export function buildInvestigationGraph(payload: InvestigationPayload): {
   }
 
   const round = (value: number) => Math.round(value * 10000) / 10000;
+  const riskByAddress = new Map(nodes.map((node) => [node.id, node.data.riskStatus]));
 
   const edges: Edge<TransferEdgeData>[] = Array.from(pairs.entries()).map(([key, pair]) => {
     const isBidirectional = pair.forwardCount > 0 && pair.backwardCount > 0;
@@ -108,6 +176,11 @@ export function buildInvestigationGraph(payload: InvestigationPayload): {
     const forwardIsPrimary = pair.forwardCount > 0;
     const source = forwardIsPrimary ? pair.a : pair.b;
     const target = forwardIsPrimary ? pair.b : pair.a;
+
+    const color = edgeColorForRisk(
+      riskByAddress.get(source) ?? "neutral",
+      riskByAddress.get(target) ?? "neutral"
+    );
 
     return {
       id: `edge-${key}`,
@@ -120,9 +193,10 @@ export function buildInvestigationGraph(payload: InvestigationPayload): {
         txCount: forwardIsPrimary ? pair.forwardCount : pair.backwardCount,
         reverseAmount: isBidirectional ? round(pair.backwardAmount) : undefined,
         reverseTxCount: isBidirectional ? pair.backwardCount : undefined,
+        color,
       },
-      markerEnd: { type: MarkerType.ArrowClosed },
-      markerStart: isBidirectional ? { type: MarkerType.ArrowClosed } : undefined,
+      markerEnd: { type: MarkerType.ArrowClosed, color },
+      markerStart: isBidirectional ? { type: MarkerType.ArrowClosed, color } : undefined,
     };
   });
 
