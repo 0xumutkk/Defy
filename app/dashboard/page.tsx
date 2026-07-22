@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { clearSession } from "@/lib/authStorage";
 import { Button } from "@/components/ui/button";
 import { InvestigationGraph } from "@/components/investigations/InvestigationGraph";
+import { InvestigationList } from "@/components/investigations/InvestigationList";
 
 const NAV_ITEMS = [
   { icon: "📊", label: "Dashboard" },
@@ -186,17 +187,20 @@ export default function DashboardPage() {
         </div>
 
         {activeItem === "Investigations" ? (
-          <div className="flex flex-1 flex-col overflow-hidden p-9">
-            <div className="mb-5 flex-none">
-              <p className="mb-1 font-manrope text-2xl font-bold tracking-tight text-slate-900">
-                Investigations
-              </p>
-              <p className="text-sm text-slate-500">
-                Sample wallet graph built from tx data — amounts are aggregated per wallet pair
-              </p>
-            </div>
-            <div className="min-h-0 flex-1">
-              <InvestigationGraph />
+          <div className="flex min-h-0 flex-1 overflow-hidden">
+            <InvestigationList />
+            <div className="flex min-w-0 flex-1 flex-col overflow-hidden p-6">
+              <div className="mb-4 flex-none">
+                <p className="font-manrope text-2xl font-bold tracking-tight text-slate-900">
+                  Investigations
+                </p>
+                <p className="text-sm text-slate-500">
+                  Select an investigation from the list to visualize its wallet graph
+                </p>
+              </div>
+              <div className="min-h-0 flex-1">
+                <InvestigationGraph />
+              </div>
             </div>
           </div>
         ) : (

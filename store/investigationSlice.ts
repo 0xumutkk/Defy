@@ -49,9 +49,9 @@ export const selectToken = createAsyncThunk(
     tokenItem: TokenListItem;
   }) => {
     const numericId = parseInt(id, 10);
-    // Token'un kendi symbol'ünü gönder (yoksa USD default)
-    const symbol = tokenItem.symbol?.trim() || "USD";
-    const detailRes = await fetchInvestigationDetail(token, numericId, contractAddress, symbol);
+    // symbol=USD her zaman sabit — denomination (gösterim birimi), filtre değil.
+    // Filtreleme sadece contract_address ile yapılıyor.
+    const detailRes = await fetchInvestigationDetail(token, numericId, contractAddress, "USD");
     return {
       payload: detailRes.data as InvestigationPayload,
       selectedToken: tokenItem,
@@ -145,7 +145,8 @@ const investigationSlice = createSlice({
       .addCase(selectToken.pending, (state, action) => {
         state.detailLoading = true;
         state.detailError = null;
-        state.graphPayload = null;
+        // graphPayload'ı null YAPMA — eski grafik token yüklenirken görünür kalsın.
+        // Bu, node pozisyonlarının korunmasını sağlar (asıl platform davranışı).
         state.selectedToken = action.meta.arg.tokenItem;
       })
       .addCase(selectToken.fulfilled, (state, action) => {
