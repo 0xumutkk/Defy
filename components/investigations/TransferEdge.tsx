@@ -1,5 +1,5 @@
 import { CSSProperties } from "react";
-import { BaseEdge, EdgeLabelRenderer, EdgeProps, useInternalNode } from "@xyflow/react";
+import { BaseEdge, EdgeLabelRenderer, EdgeProps, useInternalNode, useViewport } from "@xyflow/react";
 import { getEdgeParams } from "./floatingEdgeUtils";
 import { TransferEdgeData } from "@/lib/investigations/types";
 
@@ -28,16 +28,31 @@ function getFloatingBezierPath(sx: number, sy: number, tx: number, ty: number) {
 function TransferEdge({ id, source, target, data, style, markerStart, markerEnd, selected }: EdgeProps) {
   const sourceNode = useInternalNode(source);
   const targetNode = useInternalNode(target);
+  const { x: vpX, y: vpY, zoom } = useViewport();
 
   if (!sourceNode || !targetNode) return null;
 
-  const { sx, sy, tx, ty } = getEdgeParams(sourceNode, targetNode);
+  const edgeParams = getEdgeParams(sourceNode, targetNode);
+  if (!edgeParams) return null;
+
+  const { sx, sy, tx, ty } = edgeParams;
   const [path, labelX, labelY] = getFloatingBezierPath(sx, sy, tx, ty);
 
   const transfer = data as TransferEdgeData | undefined;
   const isBidirectional = transfer?.reverseAmount != null;
   // Log scale so a handful of high-volume edges don't dwarf everything else.
   const strokeWidth = transfer ? Math.min(1.5 + Math.log10(transfer.amount + 1) * 1.5, 6) : 1.5;
+
+  // Convert graph-space label coords to screen-space and skip if outside viewport.
+  // This prevents labels whose edge runs off-screen from floating in a visible corner.
+  const screenLabelX = labelX * zoom + vpX;
+  const screenLabelY = labelY * zoom + vpY;
+  const MARGIN = 80; // px — small buffer so labels near the edge still show
+  const labelVisible =
+    screenLabelX > -MARGIN &&
+    screenLabelY > -MARGIN &&
+    screenLabelX < (typeof window !== "undefined" ? window.innerWidth : 2000) + MARGIN &&
+    screenLabelY < (typeof window !== "undefined" ? window.innerHeight : 2000) + MARGIN;
 
   return (
     <>
@@ -54,7 +69,7 @@ function TransferEdge({ id, source, target, data, style, markerStart, markerEnd,
           ...(style as CSSProperties),
         }}
       />
-      {transfer && (
+      {transfer && labelVisible && (
         <EdgeLabelRenderer>
           <div
             style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}

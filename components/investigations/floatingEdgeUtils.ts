@@ -2,7 +2,7 @@ import { InternalNode, XYPosition } from "@xyflow/react";
 
 // Returns the point where the line between the centers of the two nodes
 // crosses the intersectionNode's (circular) boundary.
-function getNodeIntersection(intersectionNode: InternalNode, targetNode: InternalNode): XYPosition {
+function getNodeIntersection(intersectionNode: InternalNode, targetNode: InternalNode): XYPosition | null {
   const { internals: intersectionInternals } = intersectionNode;
   const { width: intersectionNodeWidth, height: intersectionNodeHeight } = intersectionNode.measured ?? {
     width: 0,
@@ -13,6 +13,9 @@ function getNodeIntersection(intersectionNode: InternalNode, targetNode: Interna
   const w = (intersectionNodeWidth ?? 0) / 2;
   const h = (intersectionNodeHeight ?? 0) / 2;
 
+  // Node not yet measured — coordinates would be NaN/Infinity
+  if (w === 0 || h === 0) return null;
+
   const x2 = intersectionInternals.positionAbsolute.x + w;
   const y2 = intersectionInternals.positionAbsolute.y + h;
   const x1 = targetPosition.x + w;
@@ -20,7 +23,10 @@ function getNodeIntersection(intersectionNode: InternalNode, targetNode: Interna
 
   const xx1 = (x1 - x2) / (2 * w) - (y1 - y2) / (2 * h);
   const yy1 = (x1 - x2) / (2 * w) + (y1 - y2) / (2 * h);
-  const a = 1 / (Math.abs(xx1) + Math.abs(yy1));
+  const denom = Math.abs(xx1) + Math.abs(yy1);
+  // Guard: if nodes are at the same position, denominator is 0 → NaN/Infinity
+  if (denom === 0) return null;
+  const a = 1 / denom;
   const xx3 = a * xx1;
   const yy3 = a * yy1;
   const x = w * (xx3 + yy3) + x2;
@@ -38,6 +44,8 @@ function getNodeIntersection(intersectionNode: InternalNode, targetNode: Interna
 export function getEdgeParams(source: InternalNode, target: InternalNode) {
   const sourceIntersectionPoint = getNodeIntersection(source, target);
   const targetIntersectionPoint = getNodeIntersection(target, source);
+
+  if (!sourceIntersectionPoint || !targetIntersectionPoint) return null;
 
   return {
     sx: sourceIntersectionPoint.x,
