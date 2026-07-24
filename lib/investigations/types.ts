@@ -9,6 +9,8 @@ export type WalletRiskStatus = "risky" | "safe" | "neutral";
 
 export interface WalletNodeData extends Record<string, unknown> {
   address: string;
+  /** Network code this node belongs to (e.g. "eth", "bsc"). Empty string on legacy/unknown nodes. */
+  network: string;
   label: string;
   /** Hex color from source data, or "" to fall back to the default style. */
   color: string;

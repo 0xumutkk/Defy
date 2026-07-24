@@ -7,10 +7,42 @@ const DEFAULT_RING = "#cbd5e1";
 const COLORED_RING = "rgba(15, 23, 42, 0.25)";
 const SELECTED_RING = "#00aced";
 
+// Short display label per canonical network code.
+const NETWORK_LABELS: Record<string, string> = {
+  eth: "ETH",
+  bsc: "BSC",
+  polygon: "POL",
+  avalanche: "AVAX",
+  bitcoin: "BTC",
+  trx: "TRX",
+  solana: "SOL",
+  xrp: "XRP",
+  arbitrum: "ARB",
+  optimism: "OP",
+};
+
+// Subtle badge color per network.
+const NETWORK_COLORS: Record<string, string> = {
+  eth: "#627eea",
+  bsc: "#f3ba2f",
+  polygon: "#8247e5",
+  avalanche: "#e84142",
+  bitcoin: "#f7931a",
+  trx: "#ef0027",
+  solana: "#9945ff",
+  xrp: "#346aa9",
+  arbitrum: "#28a0f0",
+  optimism: "#ff0420",
+};
+
 function WalletNode({ data, selected }: NodeProps<Node<WalletNodeData>>) {
   const fill = data.color || DEFAULT_FILL;
   const isDefaultColor = !data.color;
   const ringColor = selected ? SELECTED_RING : isDefaultColor ? DEFAULT_RING : COLORED_RING;
+
+  const netKey = data.network?.toLowerCase() ?? "";
+  const netLabel = NETWORK_LABELS[netKey];
+  const netColor = NETWORK_COLORS[netKey] ?? "#94a3b8";
 
   return (
     <div className="relative flex items-center justify-center">
@@ -42,6 +74,17 @@ function WalletNode({ data, selected }: NodeProps<Node<WalletNodeData>>) {
         </div>
       )}
 
+      {/* Network badge — shown only when a known network code is present */}
+      {netLabel && (
+        <span
+          title={data.network}
+          style={{ backgroundColor: netColor }}
+          className="absolute -right-1 -top-1 rounded px-[4px] py-[1px] text-[8px] font-bold uppercase leading-none tracking-wide text-white shadow"
+        >
+          {netLabel}
+        </span>
+      )}
+
       <span className="absolute top-full mt-1.5 w-max max-w-[140px] text-center text-[11px] font-medium leading-tight text-slate-700">
         {data.label}
       </span>
@@ -50,3 +93,5 @@ function WalletNode({ data, selected }: NodeProps<Node<WalletNodeData>>) {
 }
 
 export default memo(WalletNode);
+
+

@@ -98,12 +98,32 @@ export function buildInvestigationGraph(payload: InvestigationPayload): {
   nodes: Node<WalletNodeData>[];
   edges: Edge<TransferEdgeData>[];
 } {
+  // Build lookup maps keyed by lowercase address.
+  // In multichain scenarios the same address may appear on multiple networks
+  // as separate graph_data entries; the last one wins for position/style —
+  // this is acceptable because per-network filtering on /get means only one
+  // network's nodes are present in a filtered payload.
   const graphDataByAddress = toLowerKeyMap(payload.graph_data, (g) => g.address);
   const contactsByAddress = toLowerKeyMap(payload.contacts, (c) => c.address);
+
+  // Build a richer map that also preserves the network for node ID generation.
+  // Key: lowercase address  →  Value: graph node (with optional network field)
+  const graphNodeByAddress = new Map<string, RawGraphNode>();
+  for (const g of payload.graph_data) {
+    graphNodeByAddress.set(g.address.toLowerCase(), g);
+  }
 
   const hiddenAddresses = new Set(
     payload.graph_data.filter((g) => g.visible === false).map((g) => g.address.toLowerCase())
   );
+
+  // Helper: produce a stable node ID.
+  // If the graph node carries a network code, use "address-network" so that
+  // the same address on ETH and BSC become distinct nodes when both are present.
+  function nodeId(address: string): string {
+    const net = graphNodeByAddress.get(address)?.network;
+    return net ? `${address}-${net}` : address;
+  }
 
   const addresses = new Set<string>();
   for (const tx of payload.txs) {
@@ -119,13 +139,15 @@ export function buildInvestigationGraph(payload: InvestigationPayload): {
     const graphEntry: RawGraphNode | undefined = graphDataByAddress.get(address);
     const contact: RawContact | undefined = contactsByAddress.get(address);
     const fallbackIndex = unpositioned.indexOf(address);
+    const network = graphEntry?.network ?? "";
 
     return {
-      id: address,
+      id: nodeId(address),
       type: "wallet",
       position: graphEntry?.position ?? fallbackPosition(fallbackIndex, unpositioned.length),
       data: {
         address,
+        network,
         label: graphEntry?.name || contact?.name || shortenAddress(address),
         color: graphEntry?.color || "",
         shape: (graphEntry?.shape === "star" ? "star" : "circle") as WalletShape,
@@ -153,14 +175,17 @@ export function buildInvestigationGraph(payload: InvestigationPayload): {
     const to = tx.to.toLowerCase();
     if (hiddenAddresses.has(from) || hiddenAddresses.has(to)) continue;
 
-    const [a, b] = [from, to].sort();
+    // Use the multichain-aware node IDs so edges connect the correct nodes.
+    const fromId = nodeId(from);
+    const toId = nodeId(to);
+    const [a, b] = [fromId, toId].sort();
     const key = `${a}|${b}`;
     let pair = pairs.get(key);
     if (!pair) {
       pair = { a, b, symbol: tx.symbol, forwardAmount: 0, forwardCount: 0, backwardAmount: 0, backwardCount: 0 };
       pairs.set(key, pair);
     }
-    if (from === a) {
+    if (fromId === a) {
       pair.forwardAmount += tx.value;
       pair.forwardCount += 1;
     } else {

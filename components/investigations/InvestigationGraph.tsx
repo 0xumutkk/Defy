@@ -19,6 +19,7 @@ import { buildInvestigationGraph } from "@/lib/investigations/adapter";
 import { InvestigationPayload } from "@/lib/investigations/types";
 import { useAppSelector } from "@/store/hooks";
 import { TokenPicker } from "./TokenPicker";
+import { NetworkPicker } from "./NetworkPicker";
 
 const nodeTypes: NodeTypes = { wallet: WalletNode };
 const edgeTypes: EdgeTypes = { floating: TransferEdge };
@@ -141,8 +142,9 @@ export function InvestigationGraph() {
       {graphPayload && !detailError && (
         <ReactFlowProvider>
           <InvestigationGraphInner payload={graphPayload} />
-          {/* Token picker — sağ üst köşe */}
-          <div className="absolute right-3 top-3 z-10">
+          {/* Pickers — sağ üst köşe, yan yana */}
+          <div className="absolute right-3 top-3 z-10 flex items-center gap-2">
+            <NetworkPicker />
             <TokenPicker />
           </div>
         </ReactFlowProvider>

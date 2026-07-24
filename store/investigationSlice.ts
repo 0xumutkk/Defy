@@ -59,6 +59,19 @@ export const selectToken = createAsyncThunk(
   }
 );
 
+// Thunk: network picker'dan ağ seçildiğinde — token filtresi sıfırlanır, tüm tokenlar gösterilir
+export const selectNetworkFilter = createAsyncThunk(
+  "investigation/selectNetworkFilter",
+  async ({ token, id, network }: { token: string; id: string; network: string }) => {
+    const numericId = parseInt(id, 10);
+    const detailRes = await fetchInvestigationDetail(token, numericId, "all", network);
+    return {
+      payload: detailRes.data as InvestigationPayload,
+      selectedNetwork: network,
+    };
+  }
+);
+
 // ─── State ──────────────────────────────────────────────────────────────────
 
 interface InvestigationState {
@@ -166,6 +179,24 @@ const investigationSlice = createSlice({
         state.selectedNetwork = action.payload.selectedNetwork;
       })
       .addCase(selectToken.rejected, (state, action) => {
+        state.detailLoading = false;
+        state.detailError = action.error.message ?? "Unknown error";
+      });
+
+    // Network picker'dan ağ seçildiğinde: token sıfırlanır, sadece ağ filtrelenir
+    builder
+      .addCase(selectNetworkFilter.pending, (state, action) => {
+        state.detailLoading = true;
+        state.detailError = null;
+        state.selectedToken = null;  // token filtresini sıfırla
+        state.selectedNetwork = action.meta.arg.network;
+      })
+      .addCase(selectNetworkFilter.fulfilled, (state, action) => {
+        state.detailLoading = false;
+        state.graphPayload = action.payload.payload;
+        state.selectedNetwork = action.payload.selectedNetwork;
+      })
+      .addCase(selectNetworkFilter.rejected, (state, action) => {
         state.detailLoading = false;
         state.detailError = action.error.message ?? "Unknown error";
       });
