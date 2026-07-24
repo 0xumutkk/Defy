@@ -14,6 +14,13 @@ function shortAddr(addr: string) {
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 }
 
+function formatUsd(value: number): string {
+  if (value >= 1_000_000_000) return `$${(value / 1_000_000_000).toFixed(2)}B`;
+  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(1)}M`;
+  if (value >= 1_000) return `$${(value / 1_000).toFixed(1)}K`;
+  return `$${value.toFixed(2)}`;
+}
+
 export function TokenPicker() {
   const dispatch = useAppDispatch();
   const { token } = useAuth();
@@ -37,11 +44,13 @@ export function TokenPicker() {
 
   if (!selectedId || tokenList.length === 0) return null;
 
-  function handleSelectToken(symbol: string, contractAddress: string) {
+  function handleSelectToken(symbol: string, contractAddress: string, network: string) {
     if (!token || !selectedId || detailLoading) return;
-    const tokenItem = tokenList.find((t) => t.symbol === symbol && t.contract_address === contractAddress);
+    const tokenItem = tokenList.find(
+      (t) => t.symbol === symbol && t.contract_address === contractAddress && t.network === network
+    );
     if (!tokenItem) return;
-    dispatch(selectToken({ token, id: selectedId, contractAddress, tokenItem }));
+    dispatch(selectToken({ token, id: selectedId, contractAddress, network, tokenItem }));
     setOpen(false);
   }
 
@@ -50,8 +59,8 @@ export function TokenPicker() {
   const triggerLabel = isAllSelected
     ? "All Tokens"
     : selectedToken?.symbol
-    ? `${selectedToken.symbol} · ${shortAddr(selectedToken.contract_address)}`
-    : (shortAddr(selectedToken?.contract_address ?? "") ?? "Select token");
+      ? `${selectedToken.symbol} (${selectedToken.network})`
+      : "Select token";
 
   // Split into "all" group and specific tokens
   const allTokens = tokenList.filter((t) => IS_ALL(t.contract_address));
@@ -71,7 +80,7 @@ export function TokenPicker() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-[calc(100%+6px)] z-50 min-w-[240px] rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl">
+        <div className="absolute right-0 top-[calc(100%+6px)] z-50 max-h-80 min-w-[240px] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl">
 
           {/* Aggregate / "All" tokens */}
           {allTokens.length > 0 && (
@@ -83,9 +92,9 @@ export function TokenPicker() {
                 const isActive = isAllSelected;
                 return (
                   <button
-                    key={`${t.symbol}-${t.contract_address}-${i}`}
+                    key={`${t.symbol}-${t.contract_address}-${t.network}-${i}`}
                     type="button"
-                    onClick={() => handleSelectToken(t.symbol, t.contract_address)}
+                    onClick={() => handleSelectToken(t.symbol, t.contract_address, t.network)}
                     className={`flex w-full items-center gap-2.5 px-3.5 py-2 text-left transition-colors ${
                       isActive ? "bg-brand-50 text-brand" : "text-slate-700 hover:bg-slate-50"
                     }`}
@@ -99,7 +108,9 @@ export function TokenPicker() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[12px] font-medium">All Tokens</p>
-                      <p className="text-[10px] text-slate-400">Show all transfers</p>
+                      <p className="text-[10px] text-slate-400">
+                        {t.value_usd > 0 ? `Total: ${formatUsd(t.value_usd)}` : "Show all transfers"}
+                      </p>
                     </div>
                     {isActive && <span className="h-1.5 w-1.5 flex-none rounded-full bg-brand" />}
                   </button>
@@ -115,13 +126,16 @@ export function TokenPicker() {
                 Tokens
               </p>
               {specificTokens.map((t, i) => {
-                const isActive = selectedToken?.symbol === t.symbol && selectedToken?.contract_address === t.contract_address;
+                const isActive =
+                  selectedToken?.symbol === t.symbol &&
+                  selectedToken?.contract_address === t.contract_address &&
+                  selectedToken?.network === t.network;
                 const short = shortAddr(t.contract_address);
                 return (
                   <button
-                    key={`${t.symbol}-${t.contract_address}-${i}`}
+                    key={`${t.symbol}-${t.contract_address}-${t.network}-${i}`}
                     type="button"
-                    onClick={() => handleSelectToken(t.symbol, t.contract_address)}
+                    onClick={() => handleSelectToken(t.symbol, t.contract_address, t.network)}
                     className={`flex w-full items-center gap-2.5 px-3.5 py-2 text-left transition-colors ${
                       isActive ? "bg-brand-50 text-brand" : "text-slate-700 hover:bg-slate-50"
                     }`}
@@ -134,8 +148,11 @@ export function TokenPicker() {
                       {(t.symbol?.[0] ?? "?").toUpperCase()}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[12px] font-medium">{t.name || t.symbol || "Unknown"}</p>
-                      <p className="text-[10px] text-slate-400">{short ?? "—"}</p>
+                      <p className="truncate text-[12px] font-medium">{t.symbol || "Unknown"}</p>
+                      <p className="text-[10px] text-slate-400">
+                        {t.network && t.network !== "all" ? `${t.network.toUpperCase()} · ` : ""}
+                        {t.value_usd > 0 ? formatUsd(t.value_usd) : short ?? "—"}
+                      </p>
                     </div>
                     {isActive && <span className="h-1.5 w-1.5 flex-none rounded-full bg-brand" />}
                   </button>

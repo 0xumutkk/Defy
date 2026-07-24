@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useAppDispatch } from "@/store/hooks";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { logout } from "@/store/authSlice";
+import { clearDetail } from "@/store/investigationSlice";
 import { useAuth } from "@/hooks/useAuth";
 import { clearSession } from "@/lib/authStorage";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,9 @@ export default function DashboardPage() {
   const [activeItem, setActiveItem] = useState("Dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+
+  const { selectedId, list } = useAppSelector((s) => s.investigation);
+  const selectedInvestigation = list.find((item) => item.id === selectedId);
 
   useEffect(() => {
     if (status === "unauthenticated") router.replace("/login");
@@ -69,7 +73,12 @@ export default function DashboardPage() {
             <button
               key={item.label}
               type="button"
-              onClick={() => setActiveItem(item.label)}
+              onClick={() => {
+                setActiveItem(item.label);
+                if (item.label !== "Investigations") {
+                  dispatch(clearDetail());
+                }
+              }}
               className={`mb-0.5 flex w-full cursor-pointer items-center gap-2.5 rounded-md px-3 py-2 text-left text-[13.5px] font-medium ${
                 activeItem === item.label
                   ? "bg-brand-50 text-brand"
@@ -187,22 +196,40 @@ export default function DashboardPage() {
         </div>
 
         {activeItem === "Investigations" ? (
-          <div className="flex min-h-0 flex-1 overflow-hidden">
+          !selectedId ? (
             <InvestigationList />
-            <div className="flex min-w-0 flex-1 flex-col overflow-hidden p-6">
-              <div className="mb-4 flex-none">
-                <p className="font-manrope text-2xl font-bold tracking-tight text-slate-900">
-                  Investigations
-                </p>
-                <p className="text-sm text-slate-500">
-                  Select an investigation from the list to visualize its wallet graph
-                </p>
+          ) : (
+            <div className="flex flex-1 flex-col overflow-hidden bg-[#f7f9fb] p-6">
+              {/* Back button & Graph metadata bar */}
+              <div className="mb-4 flex flex-none items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => dispatch(clearDetail())}
+                    className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-brand hover:text-brand"
+                  >
+                    <span>←</span>
+                    <span>Back to Investigations List</span>
+                  </button>
+                  <div className="h-4 w-px bg-slate-200" />
+                  <div className="flex items-center gap-2">
+                    <span className="font-manrope text-base font-bold text-slate-900">
+                      {selectedInvestigation?.name || `Investigation #${selectedId}`}
+                    </span>
+                    <span className="rounded bg-slate-200/60 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                      #{selectedId}
+                    </span>
+
+                  </div>
+                </div>
               </div>
+
+              {/* Full height graph */}
               <div className="min-h-0 flex-1">
                 <InvestigationGraph />
               </div>
             </div>
-          </div>
+          )
         ) : (
           <div className="flex-1 overflow-y-auto p-9">
             <div className="mb-7">

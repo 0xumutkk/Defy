@@ -45,6 +45,8 @@ export interface RawGraphNode {
   color: string;
   shape: string;
   address: string;
+  /** Network code associated with this node (e.g. "eth", "bsc"). May be absent on legacy nodes. */
+  network?: string;
   visible: boolean;
   position: { x: number; y: number };
 }

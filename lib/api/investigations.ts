@@ -5,8 +5,6 @@ const BASE_URL = "/api/investigate";
 export interface InvestigationListItem {
   id: string; // API returns id as string
   name: string;
-  address: string | null;
-  network: string;
   created_at: string;
   updated_at: string;
   [key: string]: unknown;
@@ -15,23 +13,28 @@ export interface InvestigationListItem {
 export interface InvestigationListResponse {
   code: number;
   message: string;
-  // API returns data as a flat array, not a paginated object
   data: InvestigationListItem[];
+  /** Total number of pages returned by the API. */
+  page_count: number;
 }
 
 export interface TokenListItem {
-  id: number;
-  name: string;
   symbol: string;
   contract_address: string;
-  chain: string;
-  [key: string]: unknown;
+  /** Network code (e.g. "eth", "bsc", "all"). */
+  network: string;
+  /** Total USD volume of transactions for this token in the investigation graph. */
+  value_usd: number;
 }
 
 export interface TokenListResponse {
   code: number;
   message: string;
   data: TokenListItem[];
+  /** The contract_address the backend last used for this investigation (e.g. "all"). */
+  last_selected_contract: string;
+  /** The network the backend last used for this investigation (e.g. "eth", "all"). */
+  last_selected_network: string;
 }
 
 export interface InvestigationDetailResponse {
@@ -87,12 +90,12 @@ export async function fetchInvestigationDetail(
   token: string,
   investigationId: number,
   contractAddress: string = "all",
-  symbol: string = "USD"
+  network: string = "all"
 ): Promise<InvestigationDetailResponse> {
   const params = new URLSearchParams({
     id: String(investigationId),
     contract_address: contractAddress,
-    symbol,
+    network,
   });
   const res = await fetch(
     `${BASE_URL}/get/?${params.toString()}`,

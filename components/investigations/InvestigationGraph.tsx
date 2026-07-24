@@ -28,10 +28,23 @@ function InvestigationGraphInner({ payload }: { payload: InvestigationPayload })
     () => buildInvestigationGraph(payload),
     [payload]
   );
+
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
-  // İlk render'ı takip et
+  // Kullanıcının drag ettiği pozisyonları kalıcı olarak sakla.
+  // Token değişimlerinde bu ref'ten pozisyonları geri yükleriz.
+  const savedPositions = useRef<Map<string, { x: number; y: number }>>(new Map());
+
+  // Aktif node'ların her render'daki pozisyonunu kaydet.
+  // Bu sayede token değişmeden önce son pozisyonlar elimizde olur.
+  useEffect(() => {
+    nodes.forEach((n) => {
+      savedPositions.current.set(n.id, n.position);
+    });
+  });
+
+  // İlk render'ı atla (useNodesState zaten initialNodes ile başlar)
   const isFirstRender = useRef(true);
 
   useEffect(() => {
@@ -39,22 +52,36 @@ function InvestigationGraphInner({ payload }: { payload: InvestigationPayload })
       isFirstRender.current = false;
       return;
     }
-    // Token değişince: sadece edge'leri güncelle, node pozisyonlarını koru.
-    // Node data'sını (renk, etiket) güncelle ama position'ı ReactFlow'un
-    // internal state'inden al (kullanıcı drag etmiş olabilir).
+    // Token değişti: edge'leri güncelle.
     setEdges(initialEdges);
+    // Node data'sını güncelle ama pozisyonları savedPositions ref'inden al.
     setNodes((prev) => {
       const newNodeMap = new Map(initialNodes.map((n) => [n.id, n]));
-      // Mevcut node'ları koru (pozisyon korunuyor), sadece data güncelle
       const updated = prev
         .filter((n) => newNodeMap.has(n.id))
-        .map((n) => ({ ...n, data: newNodeMap.get(n.id)!.data }));
-      // Yeni gelen (önceden olmayan) node'ları ekle
+        .map((n) => {
+          const savedPos = savedPositions.current.get(n.id);
+          return {
+            ...n,
+            // Pozisyonu önce savedPositions'dan al, yoksa prev'deki pozisyonu koru
+            position: savedPos ?? n.position,
+            data: newNodeMap.get(n.id)!.data,
+          };
+        });
       const existingIds = new Set(prev.map((n) => n.id));
-      const added = initialNodes.filter((n) => !existingIds.has(n.id));
+      // Yeni eklenen node'lar için de savedPositions'a bak.
+      // Bu node'lar başka bir token'da yoktu ama önceden hareket ettirilmiş olabilir.
+      const added = initialNodes
+        .filter((n) => !existingIds.has(n.id))
+        .map((n) => {
+          const savedPos = savedPositions.current.get(n.id);
+          return savedPos ? { ...n, position: savedPos } : n;
+        });
       return [...updated, ...added];
     });
-  }, [initialEdges, initialNodes, setEdges, setNodes]);
+  // Yalnızca initialNodes/initialEdges referansı değiştiğinde çalış
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialNodes, initialEdges]);
 
   return (
     <ReactFlow

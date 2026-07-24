@@ -1,4 +1,4 @@
-import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import {
   fetchInvestigationList,
   fetchTokenList,
@@ -14,8 +14,7 @@ export const loadInvestigationList = createAsyncThunk(
   "investigation/loadList",
   async ({ token, page, limit }: { token: string; page?: number; limit?: number }) => {
     const res = await fetchInvestigationList(token, page, limit);
-    // API returns a flat array in data, not a paginated object
-    return res.data;
+    return { items: res.data, pageCount: res.page_count ?? 1 };
   }
 );
 
@@ -28,12 +27,13 @@ export const loadInvestigationDetail = createAsyncThunk(
     const tokenRes = await fetchTokenList(token, numericId);
     const tokens = tokenRes.data ?? [];
 
-    // Step 2: default — send contract_address=all&symbol=USD (mentordön öğrenilen curl formatı)
-    const detailRes = await fetchInvestigationDetail(token, numericId, "all", "USD");
+    // Step 2: always default to contract_address=all & network=all ("All Tokens" view)
+    const detailRes = await fetchInvestigationDetail(token, numericId, "all", "all");
     return {
       payload: detailRes.data as InvestigationPayload,
-      // Mark no specific token selected in default "all" view
+      // No specific token selected — default is "All Tokens"
       selectedToken: null as typeof tokens[0] | null,
+      selectedNetwork: "all",
       tokenList: tokens,
     };
   }
@@ -42,19 +42,19 @@ export const loadInvestigationDetail = createAsyncThunk(
 // Thunk: token picker'dan token seçildiğinde sadece /get çağrılır
 export const selectToken = createAsyncThunk(
   "investigation/selectToken",
-  async ({ token, id, contractAddress, tokenItem }: {
+  async ({ token, id, contractAddress, network, tokenItem }: {
     token: string;
     id: string;
     contractAddress: string;
+    network: string;
     tokenItem: TokenListItem;
   }) => {
     const numericId = parseInt(id, 10);
-    // symbol=USD her zaman sabit — denomination (gösterim birimi), filtre değil.
-    // Filtreleme sadece contract_address ile yapılıyor.
-    const detailRes = await fetchInvestigationDetail(token, numericId, contractAddress, "USD");
+    const detailRes = await fetchInvestigationDetail(token, numericId, contractAddress, network);
     return {
       payload: detailRes.data as InvestigationPayload,
       selectedToken: tokenItem,
+      selectedNetwork: network,
     };
   }
 );
@@ -63,9 +63,12 @@ export const selectToken = createAsyncThunk(
 
 interface InvestigationState {
   list: InvestigationListItem[];
+  pageCount: number;
   tokenList: TokenListItem[];
   selectedId: string | null;
   selectedToken: TokenListItem | null;
+  /** Active network filter sent to the backend (e.g. "eth", "all"). */
+  selectedNetwork: string;
   graphPayload: InvestigationPayload | null;
   listLoading: boolean;
   tokenListLoading: boolean;
@@ -76,9 +79,11 @@ interface InvestigationState {
 
 const initialState: InvestigationState = {
   list: [],
+  pageCount: 1,
   tokenList: [],
   selectedId: null,
   selectedToken: null,
+  selectedNetwork: "all",
   graphPayload: null,
   listLoading: false,
   tokenListLoading: false,
@@ -97,6 +102,7 @@ const investigationSlice = createSlice({
       state.graphPayload = null;
       state.selectedId = null;
       state.selectedToken = null;
+      state.selectedNetwork = "all";
       state.detailError = null;
     },
   },
@@ -109,8 +115,8 @@ const investigationSlice = createSlice({
       })
       .addCase(loadInvestigationList.fulfilled, (state, action) => {
         state.listLoading = false;
-        // action.payload is the flat array directly
-        state.list = action.payload;
+        state.list = action.payload.items;
+        state.pageCount = action.payload.pageCount;
       })
       .addCase(loadInvestigationList.rejected, (state, action) => {
         state.listLoading = false;
@@ -126,12 +132,15 @@ const investigationSlice = createSlice({
         state.selectedId = action.meta.arg.id;
         state.graphPayload = null;
         state.tokenList = [];
+        state.selectedToken = null;
+        state.selectedNetwork = "all";
       })
       .addCase(loadInvestigationDetail.fulfilled, (state, action) => {
         state.detailLoading = false;
         state.tokenListLoading = false;
         state.graphPayload = action.payload.payload;
         state.selectedToken = action.payload.selectedToken;
+        state.selectedNetwork = action.payload.selectedNetwork;
         state.tokenList = action.payload.tokenList;
       })
       .addCase(loadInvestigationDetail.rejected, (state, action) => {
@@ -148,11 +157,13 @@ const investigationSlice = createSlice({
         // graphPayload'ı null YAPMA — eski grafik token yüklenirken görünür kalsın.
         // Bu, node pozisyonlarının korunmasını sağlar (asıl platform davranışı).
         state.selectedToken = action.meta.arg.tokenItem;
+        state.selectedNetwork = action.meta.arg.network;
       })
       .addCase(selectToken.fulfilled, (state, action) => {
         state.detailLoading = false;
         state.graphPayload = action.payload.payload;
         state.selectedToken = action.payload.selectedToken;
+        state.selectedNetwork = action.payload.selectedNetwork;
       })
       .addCase(selectToken.rejected, (state, action) => {
         state.detailLoading = false;

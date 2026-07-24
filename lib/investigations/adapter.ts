@@ -27,6 +27,8 @@ export const RISKY_TAGS = new Set([
   "blackmail_activities",
   "darkweb_transactions",
   "blacklist_tokens",
+  "blacklist_accounts",
+  "gambling",
   "ofac",
   "terrorist_financing",
   "ransomware",
