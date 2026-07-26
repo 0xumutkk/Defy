@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
   Controls,
@@ -11,20 +11,48 @@ import {
   ReactFlowProvider,
   useEdgesState,
   useNodesState,
+  Node,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import WalletNode from "./WalletNode";
 import TransferEdge from "./TransferEdge";
 import { buildInvestigationGraph } from "@/lib/investigations/adapter";
-import { InvestigationPayload } from "@/lib/investigations/types";
+import { InvestigationPayload, WalletNodeData } from "@/lib/investigations/types";
 import { useAppSelector } from "@/store/hooks";
+import { useAuth } from "@/hooks/useAuth";
+import { saveGraphLayout } from "@/lib/api/investigations";
 import { TokenPicker } from "./TokenPicker";
 import { NetworkPicker } from "./NetworkPicker";
+import { WalletTxDrawer } from "./WalletTxDrawer";
+
+function normalizeNetworkCode(net?: string): string | undefined {
+  if (!net) return undefined;
+  const n = net.toLowerCase().trim();
+  if (n === "ethereum" || n === "eth") return "eth";
+  if (n === "binance smart chain" || n === "bsc") return "bsc";
+  if (n === "avalanche" || n === "avax") return "avalanche";
+  if (n === "polygon" || n === "matic" || n === "pol") return "polygon";
+  if (n === "bitcoin" || n === "btc") return "bitcoin";
+  if (n === "tron" || n === "trx") return "trx";
+  if (n === "solana" || n === "sol") return "solana";
+  if (n === "ripple" || n === "xrp") return "xrp";
+  if (n === "arbitrum" || n === "arb") return "arbitrum";
+  if (n === "optimism" || n === "op") return "optimism";
+  return n;
+}
 
 const nodeTypes: NodeTypes = { wallet: WalletNode };
 const edgeTypes: EdgeTypes = { floating: TransferEdge };
 
-function InvestigationGraphInner({ payload }: { payload: InvestigationPayload }) {
+function InvestigationGraphInner({
+  payload,
+  onSelectNode,
+  onNodesChangeRef,
+}: {
+  payload: InvestigationPayload;
+  onSelectNode: (nodeData: WalletNodeData) => void;
+  onNodesChangeRef: React.MutableRefObject<(() => Node<WalletNodeData>[]) | null>;
+}) {
   const { nodes: initialNodes, edges: initialEdges } = useMemo(
     () => buildInvestigationGraph(payload),
     [payload]
@@ -32,6 +60,11 @@ function InvestigationGraphInner({ payload }: { payload: InvestigationPayload })
 
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
+
+  // Expose current nodes to parent ref for Save feature
+  useEffect(() => {
+    onNodesChangeRef.current = () => nodes;
+  }, [nodes, onNodesChangeRef]);
 
   // Kullanıcının drag ettiği pozisyonları kalıcı olarak sakla.
   // Token değişimlerinde bu ref'ten pozisyonları geri yükleriz.
@@ -90,6 +123,11 @@ function InvestigationGraphInner({ payload }: { payload: InvestigationPayload })
       edges={edges}
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}
+      onNodeClick={(_, node) => {
+        if (node.data) {
+          onSelectNode(node.data as WalletNodeData);
+        }
+      }}
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
       nodesDraggable
@@ -106,9 +144,84 @@ function InvestigationGraphInner({ payload }: { payload: InvestigationPayload })
 }
 
 export function InvestigationGraph() {
-  const { graphPayload, detailLoading, detailError, selectedId } = useAppSelector(
-    (s) => s.investigation
-  );
+  const { token } = useAuth();
+  const { graphPayload, detailLoading, detailError, selectedId, selectedToken, selectedNetwork } =
+    useAppSelector((s) => s.investigation);
+
+  const [selectedNode, setSelectedNode] = useState<WalletNodeData | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const getNodesRef = useRef<(() => Node<WalletNodeData>[]) | null>(null);
+
+  const handleSave = async () => {
+    if (!token || !selectedId || !getNodesRef.current || !graphPayload) return;
+    const currentNodes = getNodesRef.current();
+    if (!currentNodes || currentNodes.length === 0) return;
+
+    setSaving(true);
+    setSaveError(null);
+    setSaveSuccess(false);
+
+    try {
+      const graphData = [];
+      const updatedAddresses = new Set<string>();
+
+      // Update positions for all existing graph_data entries based on the unified nodes
+      for (const g of graphPayload.graph_data) {
+        const address = g.address.toLowerCase();
+        const activeNode = currentNodes.find((n) => n.id === address);
+        if (activeNode) {
+          const fallbackNetStr = activeNode.data.network || "";
+          const fallbackPrimary = fallbackNetStr.includes(",") ? fallbackNetStr.split(",")[0].trim() : fallbackNetStr;
+          
+          graphData.push({
+            ...g,
+            network: normalizeNetworkCode(g.network) || normalizeNetworkCode(fallbackPrimary) || undefined,
+            position: { x: Math.round(activeNode.position.x), y: Math.round(activeNode.position.y) },
+            visible: true,
+          });
+          updatedAddresses.add(address);
+        } else {
+          // Node is not currently on screen (might be filtered out) - preserve exactly as is
+          graphData.push({
+            ...g,
+            network: normalizeNetworkCode(g.network) || undefined
+          });
+        }
+      }
+
+      // Add any nodes that are actively on screen but didn't exist in graphPayload.graph_data at all
+      for (const n of currentNodes) {
+        const address = n.id;
+        if (!updatedAddresses.has(address)) {
+          const netStr = n.data.network || "";
+          const primaryNetwork = netStr.includes(",") ? netStr.split(",")[0].trim() : netStr;
+          graphData.push({
+            name: n.data.label,
+            address: n.data.address,
+            network: normalizeNetworkCode(primaryNetwork) || undefined,
+            position: { x: Math.round(n.position.x), y: Math.round(n.position.y) },
+            visible: true,
+            color: n.data.color || "",
+            shape: n.data.shape || "circle",
+          });
+        }
+      }
+
+      await saveGraphLayout(token, parseInt(selectedId, 10), graphData);
+      setSaving(false);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 2500);
+    } catch (err: unknown) {
+      setSaving(false);
+      setSaveError((err as Error)?.message || "Failed to save graph layout");
+    }
+  };
+
+  const numericId = selectedId ? parseInt(selectedId, 10) : 0;
+  const contractAddress = selectedToken?.contract_address || "all";
 
   return (
     <div className="relative h-full w-full overflow-hidden rounded-2xl border border-slate-200 bg-[#f7f9fb]">
@@ -141,12 +254,48 @@ export function InvestigationGraph() {
       {/* Graph — token değişince unmount olmaz, overlay ile loading gösterilir */}
       {graphPayload && !detailError && (
         <ReactFlowProvider>
-          <InvestigationGraphInner payload={graphPayload} />
-          {/* Pickers — sağ üst köşe, yan yana */}
+          <InvestigationGraphInner
+            payload={graphPayload}
+            onSelectNode={(nodeData) => setSelectedNode(nodeData)}
+            onNodesChangeRef={getNodesRef}
+          />
+          {/* Top Control Bar — Save, Network & Token Pickers */}
           <div className="absolute right-3 top-3 z-10 flex items-center gap-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSave}
+              className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[12px] font-medium text-slate-700 shadow-sm transition hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <span>{saving ? "⏳" : saveSuccess ? "✓" : "💾"}</span>
+              <span>{saving ? "Saving…" : saveSuccess ? "Saved" : "Save Layout"}</span>
+            </button>
             <NetworkPicker />
             <TokenPicker />
           </div>
+
+          {/* Save Error Banner */}
+          {saveError && (
+            <div className="absolute left-3 top-3 z-20 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700 shadow">
+              {saveError}
+              <button
+                type="button"
+                onClick={() => setSaveError(null)}
+                className="ml-2 font-bold hover:underline"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          {/* Node Transaction Drawer */}
+          <WalletTxDrawer
+            investigationId={numericId}
+            nodeData={selectedNode}
+            contractAddress={contractAddress}
+            network={selectedNetwork || "all"}
+            onClose={() => setSelectedNode(null)}
+          />
         </ReactFlowProvider>
       )}
 
