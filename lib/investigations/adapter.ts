@@ -98,57 +98,76 @@ export function buildInvestigationGraph(payload: InvestigationPayload): {
   nodes: Node<WalletNodeData>[];
   edges: Edge<TransferEdgeData>[];
 } {
-  // Build lookup maps keyed by lowercase address.
-  // In multichain scenarios the same address may appear on multiple networks
-  // as separate graph_data entries; the last one wins for position/style —
-  // this is acceptable because per-network filtering on /get means only one
-  // network's nodes are present in a filtered payload.
-  const graphDataByAddress = toLowerKeyMap(payload.graph_data, (g) => g.address);
+  // Use lowercase address as the universal Node ID to prevent duplicate nodes across networks
+  const graphDataByAddress = new Map<string, RawGraphNode>();
+  const networksByAddress = new Map<string, Set<string>>();
+  const hiddenAddresses = new Set<string>();
+
+  for (const g of payload.graph_data) {
+    const a = g.address.toLowerCase();
+    
+    // Store the first graph_data entry for position/style fallback
+    if (!graphDataByAddress.has(a)) {
+      graphDataByAddress.set(a, g);
+    }
+    // Collect all networks this address is associated with in graph_data
+    if (!networksByAddress.has(a)) networksByAddress.set(a, new Set());
+    if (g.network) {
+      networksByAddress.get(a)!.add(g.network.toLowerCase());
+    }
+  }
+
+  // Contacts are keyed by address
   const contactsByAddress = toLowerKeyMap(payload.contacts, (c) => c.address);
 
-  // Build a richer map that also preserves the network for node ID generation.
-  // Key: lowercase address  →  Value: graph node (with optional network field)
-  const graphNodeByAddress = new Map<string, RawGraphNode>();
-  for (const g of payload.graph_data) {
-    graphNodeByAddress.set(g.address.toLowerCase(), g);
+  // ALWAYS add nodes from graph_data (e.g. manually added wallets)
+  const addressesToRender = new Set<string>();
+  for (const a of graphDataByAddress.keys()) {
+    addressesToRender.add(a);
   }
 
-  const hiddenAddresses = new Set(
-    payload.graph_data.filter((g) => g.visible === false).map((g) => g.address.toLowerCase())
-  );
-
-  // Helper: produce a stable node ID.
-  // If the graph node carries a network code, use "address-network" so that
-  // the same address on ETH and BSC become distinct nodes when both are present.
-  function nodeId(address: string): string {
-    const net = graphNodeByAddress.get(address)?.network;
-    return net ? `${address}-${net}` : address;
-  }
-
-  const addresses = new Set<string>();
+  // Add nodes from transactions
   for (const tx of payload.txs) {
-    const from = tx.from.toLowerCase();
-    const to = tx.to.toLowerCase();
-    if (!hiddenAddresses.has(from)) addresses.add(from);
-    if (!hiddenAddresses.has(to)) addresses.add(to);
+    const fromA = tx.from.toLowerCase();
+    const toA = tx.to.toLowerCase();
+    
+    addressesToRender.add(fromA);
+    addressesToRender.add(toA);
+    
+    // Collect network from tx as well if present
+    if (tx.network) {
+      if (!networksByAddress.has(fromA)) networksByAddress.set(fromA, new Set());
+      networksByAddress.get(fromA)!.add(tx.network.toLowerCase());
+      
+      if (!networksByAddress.has(toA)) networksByAddress.set(toA, new Set());
+      networksByAddress.get(toA)!.add(tx.network.toLowerCase());
+    }
   }
 
-  const unpositioned = Array.from(addresses).filter((a) => !graphDataByAddress.has(a));
+  const unpositioned = Array.from(addressesToRender).filter((a) => !graphDataByAddress.has(a));
 
-  const nodes: Node<WalletNodeData>[] = Array.from(addresses).map((address) => {
-    const graphEntry: RawGraphNode | undefined = graphDataByAddress.get(address);
-    const contact: RawContact | undefined = contactsByAddress.get(address);
+  const nodes: Node<WalletNodeData>[] = Array.from(addressesToRender).map((address) => {
+    const graphEntry = graphDataByAddress.get(address);
+    const contact = contactsByAddress.get(address);
     const fallbackIndex = unpositioned.indexOf(address);
-    const network = graphEntry?.network ?? "";
+    
+    // Original raw address from graphEntry or fallback to the key
+    const rawAddress = graphEntry?.address || address;
+    
+    // Determine networks to display (comma separated if multiple)
+    const netSet = networksByAddress.get(address);
+    const networkLabel = netSet && netSet.size > 0 
+      ? Array.from(netSet).join(", ") 
+      : (graphEntry?.network || "");
 
     return {
-      id: nodeId(address),
+      id: address,
       type: "wallet",
       position: graphEntry?.position ?? fallbackPosition(fallbackIndex, unpositioned.length),
       data: {
-        address,
-        network,
-        label: graphEntry?.name || contact?.name || shortenAddress(address),
+        address: rawAddress,
+        network: networkLabel,
+        label: graphEntry?.name || contact?.name || shortenAddress(rawAddress),
         color: graphEntry?.color || "",
         shape: (graphEntry?.shape === "star" ? "star" : "circle") as WalletShape,
         tags: contact?.tags,
@@ -171,13 +190,9 @@ export function buildInvestigationGraph(payload: InvestigationPayload): {
 
   const pairs = new Map<string, PairAccumulator>();
   for (const tx of payload.txs) {
-    const from = tx.from.toLowerCase();
-    const to = tx.to.toLowerCase();
-    if (hiddenAddresses.has(from) || hiddenAddresses.has(to)) continue;
+    const fromId = tx.from.toLowerCase();
+    const toId = tx.to.toLowerCase();
 
-    // Use the multichain-aware node IDs so edges connect the correct nodes.
-    const fromId = nodeId(from);
-    const toId = nodeId(to);
     const [a, b] = [fromId, toId].sort();
     const key = `${a}|${b}`;
     let pair = pairs.get(key);

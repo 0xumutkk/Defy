@@ -48,6 +48,44 @@ export interface InvestigationDetailResponse {
   };
 }
 
+export interface SaveGraphNodePayload {
+  address: string;
+  network?: string;
+  position: { x: number; y: number };
+  [key: string]: unknown;
+}
+
+export interface SaveGraphResponse {
+  code: number;
+  message: string;
+  data: { id: number } | null;
+}
+
+export interface AddressTransactionsResponse {
+  code: number;
+  message: string;
+  data: {
+    txs: Array<{
+      to: string;
+      from: string;
+      hash: string;
+      value: number;
+      symbol: string;
+      timestamp: number;
+      value_usd: number;
+      contract_address: string;
+      [key: string]: unknown;
+    }>;
+    contacts: unknown[];
+    clusters: unknown[];
+    funded_by: {
+      funded_by?: string;
+      funding_tx?: string;
+      [key: string]: unknown;
+    } | null;
+  };
+}
+
 function authHeaders(token: string): Record<string, string> {
   return {
     Authorization: `Bearer ${token}`,
@@ -106,4 +144,50 @@ export async function fetchInvestigationDetail(
     throw new Error((body as { message?: string }).message || "Failed to fetch investigation detail");
   }
   return res.json() as Promise<InvestigationDetailResponse>;
+}
+
+export async function saveGraphLayout(
+  token: string,
+  investigationId: number,
+  graphData: SaveGraphNodePayload[],
+  type = "default"
+): Promise<SaveGraphResponse> {
+  const res = await fetch(`${BASE_URL}/save`, {
+    method: "POST",
+    headers: authHeaders(token),
+    body: JSON.stringify({
+      id: investigationId,
+      graph_data: graphData,
+      type,
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error((body as { message?: string }).message || "Failed to save graph layout");
+  }
+  return res.json() as Promise<SaveGraphResponse>;
+}
+
+export async function fetchAddressTransactions(
+  token: string,
+  investigationId: number,
+  address: string,
+  contractAddress: string = "all",
+  network: string = "all"
+): Promise<AddressTransactionsResponse> {
+  const params = new URLSearchParams({
+    id: String(investigationId),
+    address,
+    contract_address: contractAddress,
+    network,
+  });
+  const res = await fetch(
+    `${BASE_URL}/transactions/?${params.toString()}`,
+    { headers: authHeaders(token) }
+  );
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error((body as { message?: string }).message || "Failed to fetch address transactions");
+  }
+  return res.json() as Promise<AddressTransactionsResponse>;
 }

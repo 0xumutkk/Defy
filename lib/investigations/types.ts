@@ -40,6 +40,7 @@ export interface RawTx {
   timestamp: number;
   value_usd: number;
   contract_address: string;
+  network?: string;
 }
 
 export interface RawGraphNode {
@@ -51,6 +52,7 @@ export interface RawGraphNode {
   network?: string;
   visible: boolean;
   position: { x: number; y: number };
+  [key: string]: unknown;
 }
 
 export interface RawContact {
