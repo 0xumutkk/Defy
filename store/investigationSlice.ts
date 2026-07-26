@@ -3,6 +3,7 @@ import {
   fetchInvestigationList,
   fetchTokenList,
   fetchInvestigationDetail,
+  addWallet,
   InvestigationListItem,
   TokenListItem,
 } from "@/lib/api/investigations";
@@ -59,16 +60,19 @@ export const selectToken = createAsyncThunk(
   }
 );
 
-// Thunk: network picker'dan ağ seçildiğinde — token filtresi sıfırlanır, tüm tokenlar gösterilir
-export const selectNetworkFilter = createAsyncThunk(
-  "investigation/selectNetworkFilter",
-  async ({ token, id, network }: { token: string; id: string; network: string }) => {
+// Thunk: Add wallet and refresh graph
+export const addWalletToGraph = createAsyncThunk(
+  "investigation/addWallet",
+  async (
+    { token, id, address, network }: { token: string; id: string; address: string; network: string },
+    { dispatch }
+  ) => {
     const numericId = parseInt(id, 10);
-    const detailRes = await fetchInvestigationDetail(token, numericId, "all", network);
-    return {
-      payload: detailRes.data as InvestigationPayload,
-      selectedNetwork: network,
-    };
+    // Call the addWallet API
+    await addWallet(token, numericId, address, network);
+    // Refresh the graph details
+    await dispatch(loadInvestigationDetail({ token, id })).unwrap();
+    return { address, network };
   }
 );
 
@@ -179,24 +183,6 @@ const investigationSlice = createSlice({
         state.selectedNetwork = action.payload.selectedNetwork;
       })
       .addCase(selectToken.rejected, (state, action) => {
-        state.detailLoading = false;
-        state.detailError = action.error.message ?? "Unknown error";
-      });
-
-    // Network picker'dan ağ seçildiğinde: token sıfırlanır, sadece ağ filtrelenir
-    builder
-      .addCase(selectNetworkFilter.pending, (state, action) => {
-        state.detailLoading = true;
-        state.detailError = null;
-        state.selectedToken = null;  // token filtresini sıfırla
-        state.selectedNetwork = action.meta.arg.network;
-      })
-      .addCase(selectNetworkFilter.fulfilled, (state, action) => {
-        state.detailLoading = false;
-        state.graphPayload = action.payload.payload;
-        state.selectedNetwork = action.payload.selectedNetwork;
-      })
-      .addCase(selectNetworkFilter.rejected, (state, action) => {
         state.detailLoading = false;
         state.detailError = action.error.message ?? "Unknown error";
       });

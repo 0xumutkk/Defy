@@ -22,8 +22,8 @@ import { useAppSelector } from "@/store/hooks";
 import { useAuth } from "@/hooks/useAuth";
 import { saveGraphLayout } from "@/lib/api/investigations";
 import { TokenPicker } from "./TokenPicker";
-import { NetworkPicker } from "./NetworkPicker";
 import { WalletTxDrawer } from "./WalletTxDrawer";
+import { WalletSearch } from "./WalletSearch";
 
 function normalizeNetworkCode(net?: string): string | undefined {
   if (!net) return undefined;
@@ -270,13 +270,17 @@ export function InvestigationGraph() {
               <span>{saving ? "⏳" : saveSuccess ? "✓" : "💾"}</span>
               <span>{saving ? "Saving…" : saveSuccess ? "Saved" : "Save Layout"}</span>
             </button>
-            <NetworkPicker />
             <TokenPicker />
+          </div>
+
+          {/* Top Left — Wallet Search */}
+          <div className="absolute left-3 top-3 z-10 flex items-start">
+            <WalletSearch investigationId={selectedId!} />
           </div>
 
           {/* Save Error Banner */}
           {saveError && (
-            <div className="absolute left-3 top-3 z-20 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700 shadow">
+            <div className="absolute left-3 top-24 z-20 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700 shadow">
               {saveError}
               <button
                 type="button"

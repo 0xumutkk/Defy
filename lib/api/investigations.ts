@@ -86,6 +86,26 @@ export interface AddressTransactionsResponse {
   };
 }
 
+export interface NetworkInfo {
+  name: string;
+  code: string;
+  symbol: string;
+}
+
+export interface SearchAddressResponse {
+  code: number;
+  message: string;
+  data: {
+    networks: NetworkInfo[];
+  };
+}
+
+export interface AddWalletResponse {
+  code: number;
+  message: string;
+  data: null;
+}
+
 function authHeaders(token: string): Record<string, string> {
   return {
     Authorization: `Bearer ${token}`,
@@ -190,4 +210,41 @@ export async function fetchAddressTransactions(
     throw new Error((body as { message?: string }).message || "Failed to fetch address transactions");
   }
   return res.json() as Promise<AddressTransactionsResponse>;
+}
+
+export async function searchAddress(
+  token: string,
+  search: string
+): Promise<SearchAddressResponse> {
+  const params = new URLSearchParams({ search });
+  const res = await fetch(`${BASE_URL}/search_address/?${params.toString()}`, {
+    headers: authHeaders(token),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error((body as { message?: string }).message || "Failed to search address");
+  }
+  return res.json() as Promise<SearchAddressResponse>;
+}
+
+export async function addWallet(
+  token: string,
+  investigationId: number,
+  address: string,
+  network: string
+): Promise<AddWalletResponse> {
+  const res = await fetch(`${BASE_URL}/add_wallet`, {
+    method: "POST",
+    headers: authHeaders(token),
+    body: JSON.stringify({
+      id: investigationId,
+      address,
+      network,
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error((body as { message?: string }).message || "Failed to add wallet");
+  }
+  return res.json() as Promise<AddWalletResponse>;
 }
