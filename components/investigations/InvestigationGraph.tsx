@@ -23,7 +23,6 @@ import { useAuth } from "@/hooks/useAuth";
 import { saveGraphLayout } from "@/lib/api/investigations";
 import { TokenPicker } from "./TokenPicker";
 import { WalletTxDrawer } from "./WalletTxDrawer";
-import { WalletSearch } from "./WalletSearch";
 
 function normalizeNetworkCode(net?: string): string | undefined {
   if (!net) return undefined;
@@ -171,6 +170,13 @@ export function InvestigationGraph() {
       // Update positions for all existing graph_data entries based on the unified nodes
       for (const g of graphPayload.graph_data) {
         const address = g.address.toLowerCase();
+          
+      // Skip cluster nodes in the save payload to bypass backend address validation errors
+        if (address.startsWith("cluster:")) {
+          continue;
+        }
+     
+        
         const activeNode = currentNodes.find((n) => n.id === address);
         if (activeNode) {
           const fallbackNetStr = activeNode.data.network || "";
@@ -178,30 +184,30 @@ export function InvestigationGraph() {
           
           graphData.push({
             ...g,
-            network: normalizeNetworkCode(g.network) || normalizeNetworkCode(fallbackPrimary) || undefined,
+            network: normalizeNetworkCode(g.network) || normalizeNetworkCode(fallbackPrimary) || "",
             position: { x: Math.round(activeNode.position.x), y: Math.round(activeNode.position.y) },
             visible: true,
           });
           updatedAddresses.add(address);
         } else {
           // Node is not currently on screen (might be filtered out) - preserve exactly as is
-          graphData.push({
-            ...g,
-            network: normalizeNetworkCode(g.network) || undefined
-          });
+          graphData.push(g);
         }
       }
 
       // Add any nodes that are actively on screen but didn't exist in graphPayload.graph_data at all
       for (const n of currentNodes) {
         const address = n.id;
+        
+        if (address.startsWith("cluster:")) continue;
+
         if (!updatedAddresses.has(address)) {
           const netStr = n.data.network || "";
           const primaryNetwork = netStr.includes(",") ? netStr.split(",")[0].trim() : netStr;
           graphData.push({
             name: n.data.label,
             address: n.data.address,
-            network: normalizeNetworkCode(primaryNetwork) || undefined,
+            network: normalizeNetworkCode(primaryNetwork) || "",
             position: { x: Math.round(n.position.x), y: Math.round(n.position.y) },
             visible: true,
             color: n.data.color || "",
@@ -271,11 +277,6 @@ export function InvestigationGraph() {
               <span>{saving ? "Saving…" : saveSuccess ? "Saved" : "Save Layout"}</span>
             </button>
             <TokenPicker />
-          </div>
-
-          {/* Top Left — Wallet Search */}
-          <div className="absolute left-3 top-3 z-10 flex items-start">
-            <WalletSearch investigationId={selectedId!} />
           </div>
 
           {/* Save Error Banner */}

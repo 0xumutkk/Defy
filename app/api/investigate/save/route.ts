@@ -16,6 +16,11 @@ export async function POST(req: NextRequest) {
   });
 
   const resBody = await res.text();
+  
+  if (!res.ok) {
+    console.error(`Save API Error (${res.status}):`, resBody);
+  }
+
   return new NextResponse(resBody, {
     status: res.status,
     headers: { "Content-Type": "application/json" },

@@ -3,7 +3,6 @@ import {
   fetchInvestigationList,
   fetchTokenList,
   fetchInvestigationDetail,
-  addWallet,
   InvestigationListItem,
   TokenListItem,
 } from "@/lib/api/investigations";
@@ -57,22 +56,6 @@ export const selectToken = createAsyncThunk(
       selectedToken: tokenItem,
       selectedNetwork: network,
     };
-  }
-);
-
-// Thunk: Add wallet and refresh graph
-export const addWalletToGraph = createAsyncThunk(
-  "investigation/addWallet",
-  async (
-    { token, id, address, network }: { token: string; id: string; address: string; network: string },
-    { dispatch }
-  ) => {
-    const numericId = parseInt(id, 10);
-    // Call the addWallet API
-    await addWallet(token, numericId, address, network);
-    // Refresh the graph details
-    await dispatch(loadInvestigationDetail({ token, id })).unwrap();
-    return { address, network };
   }
 );
 

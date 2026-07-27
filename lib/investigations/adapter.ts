@@ -1,4 +1,4 @@
-import { Edge, MarkerType, Node } from "@xyflow/react";
+import { Edge, Node, MarkerType } from "@xyflow/react";
 import {
   InvestigationPayload,
   RawContact,
@@ -8,6 +8,24 @@ import {
   WalletRiskStatus,
   WalletShape,
 } from "./types";
+
+function normalizeNetworkCode(net?: string): string {
+  if (!net) return "";
+  const primary = net.includes(",") ? net.split(",")[0] : net;
+  const n = primary.toLowerCase().trim();
+  if (n === "ethereum" || n === "eth") return "eth";
+  if (n === "binance smart chain" || n === "bsc") return "bsc";
+  if (n === "avalanche" || n === "avax") return "avalanche";
+  if (n === "polygon" || n === "matic" || n === "pol") return "polygon";
+  if (n === "bitcoin" || n === "btc") return "bitcoin";
+  if (n === "tron" || n === "trx") return "trx";
+  if (n === "solana" || n === "sol") return "solana";
+  if (n === "ripple" || n === "xrp") return "xrp";
+  if (n === "arbitrum" || n === "arb") return "arbitrum";
+  if (n === "optimism" || n === "op") return "optimism";
+  return n;
+}
+
 
 // Tag vocabulary used to classify a wallet's risk status. A wallet carrying
 // any risky tag is "risky" even if it also carries safe tags; "safe" needs
@@ -113,7 +131,8 @@ export function buildInvestigationGraph(payload: InvestigationPayload): {
     // Collect all networks this address is associated with in graph_data
     if (!networksByAddress.has(a)) networksByAddress.set(a, new Set());
     if (g.network) {
-      networksByAddress.get(a)!.add(g.network.toLowerCase());
+      const norm = normalizeNetworkCode(g.network);
+      if (norm) networksByAddress.get(a)!.add(norm);
     }
   }
 
@@ -134,13 +153,15 @@ export function buildInvestigationGraph(payload: InvestigationPayload): {
     addressesToRender.add(fromA);
     addressesToRender.add(toA);
     
-    // Collect network from tx as well if present
     if (tx.network) {
-      if (!networksByAddress.has(fromA)) networksByAddress.set(fromA, new Set());
-      networksByAddress.get(fromA)!.add(tx.network.toLowerCase());
-      
-      if (!networksByAddress.has(toA)) networksByAddress.set(toA, new Set());
-      networksByAddress.get(toA)!.add(tx.network.toLowerCase());
+      const norm = normalizeNetworkCode(tx.network);
+      if (norm) {
+        if (!networksByAddress.has(fromA)) networksByAddress.set(fromA, new Set());
+        networksByAddress.get(fromA)!.add(norm);
+        
+        if (!networksByAddress.has(toA)) networksByAddress.set(toA, new Set());
+        networksByAddress.get(toA)!.add(norm);
+      }
     }
   }
 
@@ -158,7 +179,7 @@ export function buildInvestigationGraph(payload: InvestigationPayload): {
     const netSet = networksByAddress.get(address);
     const networkLabel = netSet && netSet.size > 0 
       ? Array.from(netSet).join(", ") 
-      : (graphEntry?.network || "");
+      : normalizeNetworkCode(graphEntry?.network);
 
     return {
       id: address,
