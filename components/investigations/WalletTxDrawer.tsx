@@ -104,6 +104,7 @@ export function WalletTxDrawer({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(20);
 
   const address = nodeData?.address;
   const rawNetwork = nodeData?.network || network || "all";
@@ -123,6 +124,7 @@ export function WalletTxDrawer({
       .then((res) => {
         if (isMounted) {
           setData(res.data);
+          setVisibleCount(20);
           setLoading(false);
         }
       })
@@ -197,7 +199,18 @@ export function WalletTxDrawer({
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto p-5">
+      <div
+        className="flex-1 overflow-y-auto p-5"
+        onScroll={(e) => {
+          const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+          // When user scrolls within 100px of bottom, load more
+          if (scrollHeight - scrollTop <= clientHeight + 100) {
+            if (data && visibleCount < data.txs.length) {
+              setVisibleCount((prev) => Math.min(prev + 20, data.txs.length));
+            }
+          }
+        }}
+      >
         {/* Loading state */}
         {loading && (
           <div className="flex h-64 flex-col items-center justify-center gap-3">
@@ -248,7 +261,7 @@ export function WalletTxDrawer({
               </div>
             ) : (
               <div className="space-y-3">
-                {data.txs.map((tx, idx) => {
+                {data.txs.slice(0, visibleCount).map((tx, idx) => {
                   const isOutgoing = tx.from.toLowerCase() === address?.toLowerCase();
                   return (
                     <div

@@ -1,22 +1,30 @@
-# Defy — Login + Dashboard (Next.js / Tailwind / shadcn-style / Redux)
+# Defy Investigation Dashboard
 
-Implementation of the "1a" login design and the blank dashboard, built with:
-- **Next.js 14** (App Router)
-- **Tailwind CSS** (brand color `#00aced` registered as `brand` in `tailwind.config.ts`)
-- **shadcn-style components** (`components/ui/button.tsx`, `input.tsx`, `label.tsx` — same pattern the shadcn CLI generates: `cva` variants + `cn` merge helper, not a raw npm package)
-- **Redux Toolkit** (`store/authSlice.ts`) for auth state; `react-redux` provider wraps the app in `components/providers.tsx`
+A comprehensive blockchain investigation and visualization dashboard built with **Next.js 14**, **Tailwind CSS**, and **React Flow**.
 
-## Run it
+## Features
 
-```
-cd defy-nextjs
+- **Auth & Dashboard:** Secure login and dashboard interface with Redux Toolkit for state management.
+- **Multichain Investigation Graph:** Visualize wallet transactions and relationships across multiple blockchains (Ethereum, BSC, Polygon, etc.) in a single, unified graph.
+- **Interactive Nodes:** Drag-and-drop nodes, click to view transaction details, and save your custom graph layouts.
+- **Token Filtering:** Filter the graph to see transactions for specific tokens.
+- **Risk Analysis:** Automatic color-coding and tagging of wallets based on risk status (safe, risky, neutral).
+
+## Tech Stack
+
+- **Framework:** Next.js 14 (App Router)
+- **Styling:** Tailwind CSS + shadcn/ui inspired components
+- **State Management:** Redux Toolkit
+- **Graph Visualization:** `@xyflow/react` (React Flow)
+
+## Getting Started
+
+```bash
+# Install dependencies
 npm install
+
+# Start the development server
 npm run dev
 ```
 
-Visit `http://localhost:3000` — redirects to `/login`. Submitting the form dispatches `loginSuccess` and routes to `/dashboard`, which reads `isAuthenticated` from Redux and bounces back to `/login` if false. The avatar in the dashboard topbar dispatches `logout`.
-
-## Notes
-- The password field submit is stubbed (`loginSuccess` fires unconditionally) — wire `handleSubmit` in `app/login/page.tsx` to your real auth API.
-- Only the 1a (split-screen) login layout was implemented; the 1b/1c explorations were left as HTML references only.
-- Sidebar nav items and dashboard content are static placeholders matching the empty-state design — no data fetching wired up yet.
+Visit `http://localhost:3000` to log in and start exploring investigations.

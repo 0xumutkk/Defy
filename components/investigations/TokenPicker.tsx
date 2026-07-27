@@ -3,7 +3,7 @@
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectToken } from "@/store/investigationSlice";
 import { useAuth } from "@/hooks/useAuth";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 
 // Backend'de contract_address="all" olan token özel bir aggregate token'dır:
 // tüm transferleri gösterir, belirli bir token'a filter uygulamaz.
@@ -65,6 +65,11 @@ export function TokenPicker() {
   // Split into "all" group and specific tokens
   const allTokens = tokenList.filter((t) => IS_ALL(t.contract_address));
   const specificTokens = tokenList.filter((t) => !IS_ALL(t.contract_address));
+
+  const hasMultipleNetworks = useMemo(() => {
+    const nets = new Set(specificTokens.map((t) => t.network).filter(Boolean));
+    return nets.size > 1;
+  }, [specificTokens]);
 
   return (
     <div ref={ref} className="relative">
@@ -148,9 +153,15 @@ export function TokenPicker() {
                       {(t.symbol?.[0] ?? "?").toUpperCase()}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[12px] font-medium">{t.symbol || "Unknown"}</p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate text-[12px] font-medium">{t.symbol || "Unknown"}</p>
+                        {hasMultipleNetworks && t.network && t.network !== "all" && (
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-slate-500">
+                            {t.network}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-[10px] text-slate-400">
-                        {t.network && t.network !== "all" ? `${t.network.toUpperCase()} · ` : ""}
                         {t.value_usd > 0 ? formatUsd(t.value_usd) : short ?? "—"}
                       </p>
                     </div>
