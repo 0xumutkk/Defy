@@ -1,8 +1,9 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useState, useEffect } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -137,7 +138,7 @@ function SignInForm() {
       const decoded = decodeToken(token);
       dispatch(loginSuccess({ token, email: decoded?.email ?? email }));
       saveSession(token);
-      router.push("/dashboard");
+      router.replace("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
       setSubmitting(false);
@@ -193,6 +194,18 @@ function SignInForm() {
 function LoginPageContent() {
   const searchParams = useSearchParams();
   const resetToken = searchParams.get("rpt");
+  const { isAuthenticated } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.replace("/dashboard");
+    }
+  }, [isAuthenticated, router]);
+
+  if (isAuthenticated) {
+    return null; // Return nothing while redirecting
+  }
 
   return (
     <div className="flex h-screen w-screen overflow-hidden">

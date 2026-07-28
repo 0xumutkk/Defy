@@ -1,17 +1,22 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, Suspense } from "react";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { getLiveAmlList, AmlListItem } from "@/lib/api/liveaml";
 import { AmlDetailView } from "./AmlDetailView";
 
-export function AmlView() {
+function AmlViewContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const selectedWallet = searchParams.get("wallet");
+  
   const { token } = useAuth();
   const [wallets, setWallets] = useState<AmlListItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
   const [pageCount, setPageCount] = useState(1);
-  const [selectedWallet, setSelectedWallet] = useState<string | null>(null);
   const limit = 5;
 
   useEffect(() => {
@@ -32,7 +37,11 @@ export function AmlView() {
     return (
       <AmlDetailView
         walletAddress={selectedWallet}
-        onBack={() => setSelectedWallet(null)}
+        onBack={() => {
+          const params = new URLSearchParams(searchParams.toString());
+          params.delete("wallet");
+          router.push(`${pathname}?${params.toString()}`);
+        }}
       />
     );
   }
@@ -134,8 +143,8 @@ export function AmlView() {
             </p>
           </div>
 
-          <div className="flex-1 overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <div className="flex-1 overflow-x-auto w-full">
+            <table className="w-full text-left text-sm min-w-[800px] whitespace-nowrap">
               <thead className="bg-white">
                 <tr>
                   <th className="px-6 py-4 font-medium text-slate-500 w-1/2">
@@ -209,7 +218,11 @@ export function AmlView() {
                               </button>
                             </div>
                             <button
-                              onClick={() => setSelectedWallet(wallet.address)}
+                              onClick={() => {
+                                const params = new URLSearchParams(searchParams.toString());
+                                params.set("wallet", wallet.address);
+                                router.push(`${pathname}?${params.toString()}`);
+                              }}
                               className="text-[12px] text-slate-400 hover:text-slate-600 mt-0.5 block text-left"
                             >
                               Click to view details
@@ -311,5 +324,13 @@ export function AmlView() {
         </div>
       </div>
     </div>
+  );
+}
+
+export function AmlView() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-slate-500">Loading...</div>}>
+      <AmlViewContent />
+    </Suspense>
   );
 }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { getAnalyzeAml, AnalyzeAmlResponse, getAnalyzeNetworks, AnalyzeNetworksResponse, getAnalyzeWalletDetail, AnalyzeWalletDetailResponse } from "@/lib/api/analyze";
+import { TransactionSankey } from "./TransactionSankey";
 
 interface AmlDetailViewProps {
   walletAddress: string;
@@ -518,7 +519,14 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-slate-400"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
                       </div>
 
-                      <div className="h-6 w-1/4 bg-green-500 rounded mb-2"></div>
+                      {walletDetail ? (
+                        <TransactionSankey 
+                          incoming={walletDetail.incoming_analyze || []} 
+                          outgoing={walletDetail.outgoing_analyze || []} 
+                        />
+                      ) : (
+                        <div className="h-64 flex items-center justify-center text-slate-400">Loading analysis...</div>
+                      )}
                     </div>
                   </>
                 )}
