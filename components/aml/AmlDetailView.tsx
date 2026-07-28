@@ -1,4 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import { getAnalyzeAml, AnalyzeAmlResponse, getAnalyzeNetworks, AnalyzeNetworksResponse, getAnalyzeWalletDetail, AnalyzeWalletDetailResponse } from "@/lib/api/analyze";
 
 interface AmlDetailViewProps {
   walletAddress: string;
@@ -7,9 +9,106 @@ interface AmlDetailViewProps {
 
 export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
   const [activeTab, setActiveTab] = useState("Indicators");
+  const { token } = useAuth();
+  const [amlData, setAmlData] = useState<AnalyzeAmlResponse["data"] | null>(null);
+  const [walletDetail, setWalletDetail] = useState<AnalyzeWalletDetailResponse["data"] | null>(null);
+  const [networks, setNetworks] = useState<AnalyzeNetworksResponse["data"]>([]);
+  const [selectedNetwork, setSelectedNetwork] = useState("eth");
+  const [loading, setLoading] = useState(false);
+  const [overviewLoading, setOverviewLoading] = useState(false);
+
+  useEffect(() => {
+    getAnalyzeNetworks(token, walletAddress)
+      .then((res) => {
+        if (res?.data) {
+          setNetworks(res.data);
+        }
+      })
+      .catch(console.error);
+  }, [token, walletAddress]);
+
+  useEffect(() => {
+    setLoading(true);
+    getAnalyzeAml(token, walletAddress, selectedNetwork)
+      .then((res) => {
+        if (res?.data) {
+          setAmlData(res.data);
+        }
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
+
+    setOverviewLoading(true);
+    getAnalyzeWalletDetail(token, walletAddress, selectedNetwork)
+      .then((res) => {
+        if (res?.data) {
+          setWalletDetail(res.data);
+        }
+      })
+      .catch(console.error)
+      .finally(() => setOverviewLoading(false));
+  }, [token, walletAddress, selectedNetwork]);
+
+  const formatCurrency = (valStr?: string) => {
+    if (!valStr) return "-";
+    const num = parseFloat(valStr.replace(/[^\d.-]/g, ''));
+    const sign = valStr.startsWith('+') ? '+' : valStr.startsWith('-') ? '-' : '';
+    if (isNaN(num)) return `$ ${valStr}`;
+    
+    let formattedNum = num.toString();
+    if (Math.abs(num) >= 1000000) {
+      formattedNum = (Math.abs(num) / 1000000).toFixed(2) + 'M';
+    } else if (Math.abs(num) >= 1000) {
+      formattedNum = (Math.abs(num) / 1000).toFixed(2) + 'K';
+    } else {
+      formattedNum = Math.abs(num).toFixed(2);
+    }
+    return `$ ${sign}${formattedNum}`;
+  };
+
+  const formatDate = (ts?: number) => {
+    if (!ts) return "-";
+    const d = new Date(ts * 1000);
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      month: 'short', day: 'numeric', year: 'numeric',
+      hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'UTC'
+    });
+    return formatter.format(d);
+  };
+
+  const formatLabel = (key: string) => {
+    return key.split("_").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  };
+
+  let riskIndicators: Array<{label: string, count: number}> = [];
+  let nonRiskIndicators: Array<{label: string, count: number}> = [];
+
+  if (amlData) {
+    const counts: Record<string, number> = {};
+    [...(amlData.risky_addresses || []), ...(amlData.nonrisky_addresses || [])].forEach(addr => {
+      counts[addr.tag] = (counts[addr.tag] || 0) + 1;
+    });
+
+    riskIndicators = Object.entries(amlData.risky_tags || {})
+      .filter(([_, value]) => value === true)
+      .map(([key, _]) => ({
+        label: formatLabel(key),
+        count: counts[key] || 1,
+      }));
+
+    nonRiskIndicators = Object.entries(amlData.nonrisky_tags || {})
+      .filter(([_, value]) => value === true)
+      .map(([key, _]) => ({
+        label: formatLabel(key),
+        count: counts[key] || 1,
+      }));
+  }
+
+  const score = amlData?.score || 0;
+  const needleAngle = (score / 100) * 180 - 90;
 
   const tabs = [
-    { id: "Indicators", label: "Indicators", count: 12 },
+    { id: "Indicators", label: "Indicators", count: (riskIndicators.length + nonRiskIndicators.length) || undefined },
     { id: "Overview", label: "Overview" },
     { id: "Impact Analysis", label: "Impact Analysis" },
     { id: "Graph", label: "Graph" },
@@ -19,13 +118,19 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
   return (
     <div className="flex flex-1 flex-col overflow-hidden bg-white">
       {/* Top Header */}
-      <div className="flex h-[60px] flex-none items-center gap-4 border-b border-slate-200 px-6">
-        <h1 className="font-manrope text-xl font-bold text-slate-900">
-          Lazarus Group
+      <div className="flex h-[60px] flex-none items-center gap-3 border-b border-slate-200 px-4 sm:px-6">
+        <button
+          onClick={onBack}
+          className="lg:hidden flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 transition-colors flex-none"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <h1 className="font-manrope text-lg sm:text-xl font-bold text-slate-900 truncate">
+          {amlData?.address_name || "Lazarus Group"}
         </h1>
-        <div className="flex items-center gap-2 rounded-lg bg-slate-50 px-2 py-1 text-[13px] font-mono text-slate-500 border border-slate-100">
-          {walletAddress || "0x51e9d833ecae4e8d9d8be17300aee6d3398c135d"}
-          <button className="text-slate-400 hover:text-slate-600 ml-1">
+        <div className="flex items-center gap-1 sm:gap-2 rounded-lg bg-slate-50 px-2 py-1 text-[11px] sm:text-[13px] font-mono text-slate-500 border border-slate-100 truncate max-w-[150px] sm:max-w-none">
+          <span className="truncate">{walletAddress || "0x51e9d833ecae4e8d9d8be17300aee6d3398c135d"}</span>
+          <button className="text-slate-400 hover:text-slate-600 ml-1 flex-none">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               width="14"
@@ -45,10 +150,10 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
       </div>
 
       {/* Main Layout */}
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
         {/* Left Sidebar */}
-        <div className="w-[280px] flex-none border-r border-slate-200 bg-white flex flex-col overflow-y-auto">
-          <div className="p-4 border-b border-slate-100">
+        <div className="w-full lg:w-[280px] flex-none border-b lg:border-b-0 lg:border-r border-slate-200 bg-white flex flex-col lg:overflow-y-auto">
+          <div className="hidden lg:flex p-4 border-b border-slate-100 items-center">
             <button
               onClick={onBack}
               className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 transition-colors"
@@ -64,7 +169,11 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
-                <path d="m15 18-6-6 6-6" />
+                <g transform={`translate(50, 50) rotate(${needleAngle})`}>
+                  <path d="M -3 0 L 0 -30 L 3 0 Z" fill="#1e293b" filter="url(#shadow)" />
+                  <circle cx="0" cy="0" r="4" fill="#1e293b" />
+                  <circle cx="0" cy="0" r="1.5" fill="#ffffff" />
+                </g>
               </svg>
             </button>
           </div>
@@ -72,26 +181,42 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
           <div className="flex flex-col items-center p-6 border-b border-slate-100">
             <h2 className="text-sm font-semibold text-slate-700 mb-4">Risk Score</h2>
             {/* Mock Gauge */}
-            <div className="relative w-32 h-16 mb-2 flex justify-center">
-              <svg viewBox="0 0 100 50" className="w-full h-full">
-                <path
-                  d="M 10 50 A 40 40 0 0 1 90 50"
-                  fill="none"
-                  stroke="#e2e8f0"
-                  strokeWidth="12"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M 10 50 A 40 40 0 0 1 90 50"
-                  fill="none"
-                  stroke="#ef4444"
-                  strokeWidth="12"
-                  strokeLinecap="round"
-                />
+            <div className="relative w-36 h-20 mb-2 flex justify-center">
+              <svg width="128" height="57.599999999999994" className="overflow-visible">
+                <g transform="translate(17.91875000000001, 2.8796875)">
+                  <g className="doughnut" transform="translate(46.08124999999998, 46.08124999999998)">
+                    <g className="arc">
+                      <path
+                        d="M-41.146,-0.59A4.608,4.608,0,0,1,-45.718,-5.776A46.081,46.081,0,0,1,-31.545,-33.592A4.608,4.608,0,0,1,-24.662,-32.941L-24.662,-32.941A4.608,4.608,0,0,1,-25.236,-26.873A36.865,36.865,0,0,0,-36.574,-4.621A4.608,4.608,0,0,1,-41.146,-0.59Z"
+                        style={{ fill: "rgb(34, 197, 94)" }}
+                      ></path>
+                    </g>
+                    <g className="arc">
+                      <path
+                        d="M-23.708,-33.635A4.608,4.608,0,0,1,-22.2,-40.381A46.081,46.081,0,0,1,22.2,-40.381A4.608,4.608,0,0,1,23.708,-33.635L23.708,-33.635A4.608,4.608,0,0,1,17.76,-32.305A36.865,36.865,0,0,0,-17.76,-32.305A4.608,4.608,0,0,1,-23.708,-33.635Z"
+                        style={{ fill: "rgb(245, 158, 11)" }}
+                      ></path>
+                    </g>
+                    <g className="arc">
+                      <path
+                        d="M24.662,-32.941A4.608,4.608,0,0,1,31.545,-33.592A46.081,46.081,0,0,1,45.718,-5.776A4.608,4.608,0,0,1,41.146,-0.59L41.146,-0.59A4.608,4.608,0,0,1,36.574,-4.621A36.865,36.865,0,0,0,25.236,-26.873A4.608,4.608,0,0,1,24.662,-32.941Z"
+                        style={{ fill: "rgb(239, 68, 68)" }}
+                      ></path>
+                    </g>
+                  </g>
+                  <g className="needle" transform="translate(46.08124999999998, 46.08124999999998)">
+                    <path
+                      d="M -2.116189668926626e-16 -5.183999999999999 L 25.344687499999992 -1.7280000000000029 L 6.348569006779878e-16 1.7279999999999998"
+                      fill="#464A4F"
+                    ></path>
+                    <circle cx="0" cy="-1.7279999999999998" r="3.4559999999999995" fill="#464A4F"></circle>
+                  </g>
+                </g>
               </svg>
-              <div className="absolute bottom-0 text-center">
-                <span className="text-3xl font-bold text-red-500">100</span>
-                <span className="text-sm text-slate-400 font-semibold">/100</span>
+              
+              <div className="absolute bottom-[-10px] text-center w-full">
+                <span className="text-3xl font-extrabold text-red-500 tracking-tight">{score}</span>
+                <span className="text-sm text-slate-400 font-semibold ml-0.5">/100</span>
               </div>
             </div>
             <p className="text-center text-[11px] text-slate-500 mt-4 leading-relaxed">
@@ -126,8 +251,15 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
 
           <div className="p-6">
             <div className="relative">
-              <select className="w-full appearance-none rounded-lg border border-blue-200 bg-blue-50/50 py-2.5 pl-4 pr-10 text-[13px] font-medium text-blue-600 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400">
-                <option>Ethereum</option>
+              <select 
+                value={selectedNetwork}
+                onChange={(e) => setSelectedNetwork(e.target.value)}
+                className="w-full appearance-none rounded-lg border border-blue-200 bg-blue-50/50 py-2.5 pl-4 pr-10 text-[13px] font-medium text-blue-600 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
+              >
+                {networks.length === 0 && <option value="eth">Ethereum</option>}
+                {networks.map(net => (
+                  <option key={net.symbol} value={net.symbol}>{net.name}</option>
+                ))}
               </select>
               <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-blue-500">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
@@ -137,9 +269,9 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
         </div>
 
         {/* Right Content */}
-        <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="flex-1 flex flex-col overflow-hidden min-h-[500px] lg:min-h-0">
           {/* Tabs */}
-          <div className="flex border-b border-slate-200 px-6 pt-2">
+          <div className="flex border-b border-slate-200 px-6 pt-2 overflow-x-auto whitespace-nowrap hide-scrollbar">
             {tabs.map((tab) => (
               <button
                 key={tab.id}
@@ -181,7 +313,7 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
           {/* Tab Content */}
           <div className="flex-1 overflow-y-auto p-6 bg-[#fafafa]">
             {activeTab === "Indicators" && (
-              <div className="max-w-4xl">
+              <div className="w-full xl:max-w-7xl">
                 <p className="mb-6 text-[13px] text-slate-500">
                   To see detailed fund flows, click the <span className="font-semibold text-slate-600 bg-blue-100/50 px-1.5 py-0.5 rounded text-blue-700">Graph</span> tab.
                 </p>
@@ -195,8 +327,8 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
                     <div>
                       <h2 className="flex items-center gap-2 font-manrope text-base font-bold text-slate-900">
                         Risk Indicators
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-[11px] font-bold text-white">
-                          6
+                        <span className="flex h-5 items-center justify-center rounded-full bg-red-500 px-2 text-[11px] font-bold text-white">
+                          {riskIndicators.length}
                         </span>
                       </h2>
                       <p className="mt-0.5 text-[13px] text-slate-500">
@@ -205,72 +337,195 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {[
-                      { label: "Direct Financial Crime", count: 1 },
-                      { label: "Direct Stealing Attack", count: 3 },
-                      { label: "Indirect Sanctioned Transactions", count: 1 },
-                      { label: "Indirect Financial Crime", count: 1 },
-                      { label: "Indirect Stealing Attack", count: 1 },
-                      { label: "Indirect Gambling Accounts", count: 1 },
-                    ].map((item, idx) => (
-                      <button key={idx} className="flex items-center justify-between rounded-lg border border-slate-200 p-4 hover:border-slate-300 transition-colors bg-white">
-                        <span className="text-[13px] font-medium text-slate-700">{item.label}</span>
-                        <div className="flex items-center gap-2 text-slate-400">
-                          <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-slate-100 px-1 text-[11px] font-bold text-slate-600">
-                            {item.count}
-                          </span>
-                          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
+                  {loading ? (
+                    <div className="flex items-center justify-center py-8 text-sm text-slate-500">Loading indicators...</div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4 xl:gap-6">
+                      {riskIndicators.map((item, idx) => (
+                        <button key={idx} className="flex items-center justify-between rounded-lg border border-slate-200 p-4 hover:border-slate-300 transition-colors bg-white">
+                          <span className="text-[13px] font-medium text-slate-700">{item.label}</span>
+                          <div className="flex items-center gap-2 text-slate-400">
+                            <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-slate-100 px-1 text-[11px] font-bold text-slate-600">
+                              {item.count}
+                            </span>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Non-Risk Indicators */}
-                <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                  <div className="mb-6 flex items-start gap-3">
-                    <div className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-green-50 text-green-500">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
-                    </div>
-                    <div>
-                      <h2 className="flex items-center gap-2 font-manrope text-base font-bold text-slate-900">
-                        Non-Risk Indicators
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-[11px] font-bold text-slate-600">
-                          6
-                        </span>
-                      </h2>
-                      <p className="mt-0.5 text-[13px] text-slate-500">
-                        Safe wallet types and verified activities
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {[
-                      { label: "Direct DeFi", count: 1 },
-                      { label: "Direct Airdrop", count: 1 },
-                      { label: "Direct Fund", count: 1 },
-                      { label: "Indirect DeFi", count: 1 },
-                      { label: "Indirect Airdrop", count: 1 },
-                      { label: "Indirect Fund", count: 1 },
-                    ].map((item, idx) => (
-                      <button key={idx} className="flex items-center justify-between rounded-lg border border-slate-200 p-4 hover:border-slate-300 transition-colors bg-white">
-                        <span className="text-[13px] font-medium text-slate-700">{item.label}</span>
-                        <div className="flex items-center gap-2 text-slate-400">
-                          <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-slate-100 px-1 text-[11px] font-bold text-slate-600">
-                            {item.count}
+                {nonRiskIndicators.length > 0 && (
+                  <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm mt-6">
+                    <div className="mb-6 flex items-start gap-3">
+                      <div className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-green-50 text-green-500">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+                      </div>
+                      <div>
+                        <h2 className="flex items-center gap-2 font-manrope text-base font-bold text-slate-900">
+                          Non-Risk Indicators
+                          <span className="flex h-5 items-center justify-center rounded-full bg-slate-100 px-2 text-[11px] font-bold text-slate-600">
+                            {nonRiskIndicators.length}
                           </span>
-                          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-                        </div>
-                      </button>
-                    ))}
+                        </h2>
+                        <p className="mt-0.5 text-[13px] text-slate-500">
+                          Safe wallet types and verified activities
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4 xl:gap-6">
+                      {nonRiskIndicators.map((item, idx) => (
+                        <button key={idx} className="flex items-center justify-between rounded-lg border border-slate-200 p-4 hover:border-slate-300 transition-colors bg-white">
+                          <span className="text-[13px] font-medium text-slate-700">{item.label}</span>
+                          <div className="flex items-center gap-2 text-slate-400">
+                            <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-slate-100 px-1 text-[11px] font-bold text-slate-600">
+                              {item.count}
+                            </span>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
 
               </div>
             )}
-            {activeTab !== "Indicators" && (
+            
+            {activeTab === "Overview" && (
+              <div className="w-full xl:max-w-7xl">
+                {overviewLoading ? (
+                  <div className="flex items-center justify-center py-8 text-sm text-slate-500">Loading overview...</div>
+                ) : (
+                  <>
+                    <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm mb-6">
+                      <div className="mb-6 flex items-start gap-3">
+                        <div className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                        </div>
+                        <div>
+                          <h2 className="font-manrope text-lg font-bold text-slate-900">
+                            Wallet Overview
+                          </h2>
+                          <p className="mt-0.5 text-[13px] text-slate-500">
+                            Key statistics and activity metrics for this wallet address
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div className="rounded-lg border border-slate-200 p-4 bg-white">
+                          <div className="flex items-center gap-2 mb-2">
+                            <div className="flex h-6 w-6 items-center justify-center rounded bg-blue-50 text-blue-500">
+                              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                            </div>
+                          </div>
+                          <p className="text-[12px] font-medium text-slate-500 mb-1">Total Transactions</p>
+                          <p className="font-bold text-slate-900 text-lg">{walletDetail?.tx_count || 0}</p>
+                        </div>
+
+                        <div className="rounded-lg border border-slate-200 p-4 bg-white">
+                          <div className="flex items-center gap-2 mb-2">
+                            <div className="flex h-6 w-6 items-center justify-center rounded bg-purple-50 text-purple-500">
+                              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                            </div>
+                          </div>
+                          <p className="text-[12px] font-medium text-slate-500 mb-1">First Seen (UTC)</p>
+                          <p className="font-bold text-slate-900 text-base">{formatDate(walletDetail?.first_tx_date)}</p>
+                        </div>
+
+                        <div className="rounded-lg border border-slate-200 p-4 bg-white">
+                          <div className="flex items-center gap-2 mb-2">
+                            <div className="flex h-6 w-6 items-center justify-center rounded bg-orange-50 text-orange-500">
+                              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                            </div>
+                          </div>
+                          <p className="text-[12px] font-medium text-slate-500 mb-1">Last Seen (UTC)</p>
+                          <p className="font-bold text-slate-900 text-base">{formatDate(walletDetail?.last_tx_date)}</p>
+                        </div>
+
+                        <div className="rounded-lg border border-slate-200 p-4 bg-white">
+                          <div className="flex items-center gap-2 mb-2">
+                            <div className="flex h-6 w-6 items-center justify-center rounded bg-emerald-50 text-emerald-500">
+                              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                            </div>
+                          </div>
+                          <p className="text-[12px] font-medium text-slate-500 mb-1">Total Volume</p>
+                          <p className="font-bold text-slate-900 text-lg">{formatCurrency(walletDetail?.total_volume_usd)}</p>
+                        </div>
+
+                        <div className="rounded-lg border border-slate-200 p-4 bg-white">
+                          <div className="flex items-center gap-2 mb-2">
+                            <div className="flex h-6 w-6 items-center justify-center rounded bg-green-50 text-green-500">
+                              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                            </div>
+                          </div>
+                          <p className="text-[12px] font-medium text-slate-500 mb-1">Incoming Volume</p>
+                          <p className="font-bold text-slate-900 text-lg">{formatCurrency(walletDetail?.incoming_volume_usd)}</p>
+                        </div>
+
+                        <div className="rounded-lg border border-slate-200 p-4 bg-white">
+                          <div className="flex items-center gap-2 mb-2">
+                            <div className="flex h-6 w-6 items-center justify-center rounded bg-red-50 text-red-500">
+                              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                            </div>
+                          </div>
+                          <p className="text-[12px] font-medium text-slate-500 mb-1">Outgoing Volume</p>
+                          <p className="font-bold text-slate-900 text-lg">{formatCurrency(walletDetail?.outgoing_volume_usd)}</p>
+                        </div>
+
+                        <div className="rounded-lg border border-slate-200 p-4 bg-white">
+                          <div className="flex items-center gap-2 mb-2">
+                            <div className="flex h-6 w-6 items-center justify-center rounded bg-blue-50 text-blue-500">
+                              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+                            </div>
+                          </div>
+                          <p className="text-[12px] font-medium text-slate-500 mb-1">Average Tx Value</p>
+                          <p className="font-bold text-slate-900 text-lg">{formatCurrency(walletDetail?.avg_tx_value_usd)}</p>
+                        </div>
+
+                        <div className="rounded-lg border border-slate-200 p-4 bg-white">
+                          <div className="flex items-center gap-2 mb-2">
+                            <div className="flex h-6 w-6 items-center justify-center rounded bg-green-50 text-green-500">
+                              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+                            </div>
+                          </div>
+                          <p className="text-[12px] font-medium text-slate-500 mb-1">Avg Incoming Value</p>
+                          <p className="font-bold text-slate-900 text-lg">{formatCurrency(walletDetail?.avg_incoming_value_usd)}</p>
+                        </div>
+
+                        <div className="rounded-lg border border-slate-200 p-4 bg-white">
+                          <div className="flex items-center gap-2 mb-2">
+                            <div className="flex h-6 w-6 items-center justify-center rounded bg-red-50 text-red-500">
+                              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+                            </div>
+                          </div>
+                          <p className="text-[12px] font-medium text-slate-500 mb-1">Avg Outgoing Value</p>
+                          <p className="font-bold text-slate-900 text-lg">{formatCurrency(walletDetail?.avg_outgoing_value_usd)}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                      <div className="flex items-center gap-3 mb-6">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-slate-700"><path d="M7 16V4M7 4L3 8M7 4l4 4"/><path d="M17 8v12M17 20l-4-4M17 20l4-4"/></svg>
+                        <h2 className="font-manrope text-lg font-bold text-slate-900">
+                          Transaction Actions Analysis
+                        </h2>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-slate-400"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                      </div>
+
+                      <div className="h-6 w-1/4 bg-green-500 rounded mb-2"></div>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+            
+            {activeTab !== "Indicators" && activeTab !== "Overview" && (
               <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white">
                 <p className="text-slate-500 text-sm">Content for {activeTab} is not implemented yet.</p>
               </div>
