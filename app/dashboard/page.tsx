@@ -11,13 +11,12 @@ import { clearSession } from "@/lib/authStorage";
 import { Button } from "@/components/ui/button";
 import { InvestigationGraph } from "@/components/investigations/InvestigationGraph";
 import { InvestigationList } from "@/components/investigations/InvestigationList";
+import { AmlView } from "@/components/aml/AmlView";
 
 const NAV_ITEMS = [
   { icon: "📊", label: "Dashboard" },
   { icon: "🔎", label: "Investigations" },
-  { icon: "📁", label: "Projects" },
-  { icon: "📄", label: "Reports" },
-  { icon: "🕒", label: "Activity" },
+  { icon: "📁", label: "AML/CFD,FRAUD" },
   { icon: "👥", label: "Team" },
 ];
 
@@ -53,9 +52,8 @@ export default function DashboardPage() {
     <div className="flex h-screen w-screen overflow-hidden bg-[#f7f9fb]">
       {/* Sidebar */}
       <div
-        className={`flex flex-none flex-col overflow-hidden border-r border-slate-200 bg-white transition-all duration-200 ${
-          sidebarOpen ? "w-[260px]" : "w-0 border-r-0"
-        }`}
+        className={`flex flex-none flex-col overflow-hidden border-r border-slate-200 bg-white transition-all duration-200 ${sidebarOpen ? "w-[260px]" : "w-0 border-r-0"
+          }`}
       >
         <div className="flex w-[260px] items-center gap-2.5 border-b border-slate-100 px-5 py-5">
           <Image
@@ -79,11 +77,10 @@ export default function DashboardPage() {
                   dispatch(clearDetail());
                 }
               }}
-              className={`mb-0.5 flex w-full cursor-pointer items-center gap-2.5 rounded-md px-3 py-2 text-left text-[13.5px] font-medium ${
-                activeItem === item.label
+              className={`mb-0.5 flex w-full cursor-pointer items-center gap-2.5 rounded-md px-3 py-2 text-left text-[13.5px] font-medium ${activeItem === item.label
                   ? "bg-brand-50 text-brand"
                   : "text-slate-700 hover:bg-slate-50"
-              }`}
+                }`}
             >
               <span className="w-[18px] flex-none text-center text-base">
                 {item.icon}
@@ -230,6 +227,8 @@ export default function DashboardPage() {
               </div>
             </div>
           )
+        ) : activeItem === "AML/CFD,FRAUD" ? (
+          <AmlView />
         ) : (
           <div className="flex-1 overflow-y-auto p-9">
             <div className="mb-7">
