@@ -59,7 +59,9 @@ export function RiskAnalysisDrawer({ indicator, addresses, onClose }: RiskAnalys
   };
 
   return (
-    <div className="absolute inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl transition-transform">
+    <div>
+      {/* Drawer */}
+      <div className="absolute inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl transition-transform">
       {/* Header */}
       <div className="flex flex-none items-center justify-between border-b border-slate-200 bg-white px-5 py-4">
         <div className="flex items-center gap-2">
@@ -127,6 +129,7 @@ export function RiskAnalysisDrawer({ indicator, addresses, onClose }: RiskAnalys
           ))}
         </div>
       </div>
+    </div>
     </div>
   );
 }

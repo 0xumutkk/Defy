@@ -51,14 +51,16 @@ export function PortfolioDrawer({ walletAddress, network, explorerUrl, onClose }
   const totalTokens = data.length;
 
   return (
-    <div className="absolute inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl transition-transform">
+    <div>
+      {/* Drawer */}
+      <div className="absolute inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl transition-transform">
       {/* Header */}
       <div className="flex flex-none items-center justify-between border-b border-slate-200 bg-white px-5 py-3">
         <div className="flex items-center gap-2">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-500">
             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
           </div>
-          <div>
+          <div className="w-full h-full">
             <h3 className="font-manrope text-[14px] font-bold text-slate-900">Portfolio Overview</h3>
             <p className="text-[11px] text-slate-500">Wallet holdings and balances</p>
           </div>
@@ -193,6 +195,7 @@ export function PortfolioDrawer({ walletAddress, network, explorerUrl, onClose }
           </div>
         )}
       </div>
+    </div>
     </div>
   );
 }

@@ -88,6 +88,27 @@ export async function getAnalyzeAml(token: string | null, address: string, netwo
   return response.json();
 }
 
+export async function getAnalyzeAmlFast(token: string | null, address: string, network: string = "eth"): Promise<AnalyzeAmlResponse> {
+  const headers: HeadersInit = {
+    "Content-Type": "application/json",
+  };
+  
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`/api/analyze/dashboard/aml_fast?address=${address}&network=${network}`, {
+    method: "GET",
+    headers,
+  });
+
+  if (!response.ok) {
+    throw new Error("Failed to fetch analyze aml fast data");
+  }
+
+  return response.json();
+}
+
 export interface AnalyzeWalletDetailResponse {
   code: number;
   message: string;
