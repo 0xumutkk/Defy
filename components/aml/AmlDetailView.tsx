@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { getAnalyzeAml, AnalyzeAmlResponse, getAnalyzeNetworks, AnalyzeNetworksResponse, getAnalyzeWalletDetail, AnalyzeWalletDetailResponse } from "@/lib/api/analyze";
 import { TransactionSankey } from "./TransactionSankey";
+import { RiskAnalysisDrawer } from "./RiskAnalysisDrawer";
 
 interface AmlDetailViewProps {
   walletAddress: string;
@@ -17,6 +18,18 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
   const [selectedNetwork, setSelectedNetwork] = useState("eth");
   const [loading, setLoading] = useState(false);
   const [overviewLoading, setOverviewLoading] = useState(false);
+
+  const [selectedIndicator, setSelectedIndicator] = useState<{
+    key: string;
+    label: string;
+    type: 'risk' | 'non-risk';
+  } | null>(null);
+
+  const selectedAddresses = useMemo(() => {
+    if (!selectedIndicator || !amlData) return [];
+    const sourceList = selectedIndicator.type === 'risk' ? amlData.risky_addresses : amlData.nonrisky_addresses;
+    return sourceList?.filter(addr => addr.tag === selectedIndicator.key) || [];
+  }, [selectedIndicator, amlData]);
 
   useEffect(() => {
     getAnalyzeNetworks(token, walletAddress)
@@ -81,8 +94,8 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
     return key.split("_").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
   };
 
-  let riskIndicators: Array<{label: string, count: number}> = [];
-  let nonRiskIndicators: Array<{label: string, count: number}> = [];
+  let riskIndicators: Array<{rawKey: string, label: string, count: number}> = [];
+  let nonRiskIndicators: Array<{rawKey: string, label: string, count: number}> = [];
 
   if (amlData) {
     const counts: Record<string, number> = {};
@@ -93,6 +106,7 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
     riskIndicators = Object.entries(amlData.risky_tags || {})
       .filter(([_, value]) => value === true)
       .map(([key, _]) => ({
+        rawKey: key,
         label: formatLabel(key),
         count: counts[key] || 1,
       }));
@@ -100,6 +114,7 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
     nonRiskIndicators = Object.entries(amlData.nonrisky_tags || {})
       .filter(([_, value]) => value === true)
       .map(([key, _]) => ({
+        rawKey: key,
         label: formatLabel(key),
         count: counts[key] || 1,
       }));
@@ -117,12 +132,12 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
   ];
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden bg-white">
+    <div className="flex flex-1 flex-col overflow-hidden bg-white relative">
       {/* Top Header */}
       <div className="flex h-[60px] flex-none items-center gap-3 border-b border-slate-200 px-4 sm:px-6">
         <button
           onClick={onBack}
-          className="lg:hidden flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 transition-colors flex-none"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 transition-colors flex-none"
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
         </button>
@@ -154,33 +169,8 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
       <div className="flex flex-1 flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
         {/* Left Sidebar */}
         <div className="w-full lg:w-[280px] flex-none border-b lg:border-b-0 lg:border-r border-slate-200 bg-white flex flex-col lg:overflow-y-auto">
-          <div className="hidden lg:flex p-4 border-b border-slate-100 items-center">
-            <button
-              onClick={onBack}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 transition-colors"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <g transform={`translate(50, 50) rotate(${needleAngle})`}>
-                  <path d="M -3 0 L 0 -30 L 3 0 Z" fill="#1e293b" filter="url(#shadow)" />
-                  <circle cx="0" cy="0" r="4" fill="#1e293b" />
-                  <circle cx="0" cy="0" r="1.5" fill="#ffffff" />
-                </g>
-              </svg>
-            </button>
-          </div>
-
-          <div className="flex flex-col items-center p-6 border-b border-slate-100">
-            <h2 className="text-sm font-semibold text-slate-700 mb-4">Risk Score</h2>
+          <div className="flex flex-col items-center p-5 border-b border-slate-100">
+            <h2 className="text-sm font-semibold text-slate-700 mb-2">Risk Score</h2>
             {/* Mock Gauge */}
             <div className="relative w-36 h-20 mb-2 flex justify-center">
               <svg width="128" height="57.599999999999994" className="overflow-visible">
@@ -255,7 +245,7 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
               <select 
                 value={selectedNetwork}
                 onChange={(e) => setSelectedNetwork(e.target.value)}
-                className="w-full appearance-none rounded-lg border border-blue-200 bg-blue-50/50 py-2.5 pl-4 pr-10 text-[13px] font-medium text-blue-600 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
+                className="w-full appearance-none rounded-lg border border-blue-200 bg-blue-50/50 py-2.5 pl-4 pr-10 text-[13px] font-medium font-manrope text-blue-600 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
               >
                 {networks.length === 0 && <option value="eth">Ethereum</option>}
                 {networks.map(net => (
@@ -343,7 +333,11 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4 xl:gap-6">
                       {riskIndicators.map((item, idx) => (
-                        <button key={idx} className="flex items-center justify-between rounded-lg border border-slate-200 p-4 hover:border-slate-300 transition-colors bg-white">
+                        <button 
+                          key={idx} 
+                          onClick={() => setSelectedIndicator({ key: item.rawKey, label: item.label, type: 'risk' })}
+                          className="flex items-center justify-between rounded-lg border border-slate-200 p-4 hover:border-slate-300 transition-colors bg-white text-left"
+                        >
                           <span className="text-[13px] font-medium text-slate-700">{item.label}</span>
                           <div className="flex items-center gap-2 text-slate-400">
                             <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-slate-100 px-1 text-[11px] font-bold text-slate-600">
@@ -379,7 +373,11 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4 xl:gap-6">
                       {nonRiskIndicators.map((item, idx) => (
-                        <button key={idx} className="flex items-center justify-between rounded-lg border border-slate-200 p-4 hover:border-slate-300 transition-colors bg-white">
+                        <button 
+                          key={idx} 
+                          onClick={() => setSelectedIndicator({ key: item.rawKey, label: item.label, type: 'non-risk' })}
+                          className="flex items-center justify-between rounded-lg border border-slate-200 p-4 hover:border-slate-300 transition-colors bg-white text-left"
+                        >
                           <span className="text-[13px] font-medium text-slate-700">{item.label}</span>
                           <div className="flex items-center gap-2 text-slate-400">
                             <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-slate-100 px-1 text-[11px] font-bold text-slate-600">
@@ -541,6 +539,14 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
           </div>
         </div>
       </div>
+      {/* Risk Analysis Drawer */}
+      {selectedIndicator && (
+        <RiskAnalysisDrawer 
+          indicator={selectedIndicator} 
+          addresses={selectedAddresses} 
+          onClose={() => setSelectedIndicator(null)} 
+        />
+      )}
     </div>
   );
 }
