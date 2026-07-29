@@ -3,6 +3,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { getAnalyzeAml, AnalyzeAmlResponse, getAnalyzeNetworks, AnalyzeNetworksResponse, getAnalyzeWalletDetail, AnalyzeWalletDetailResponse } from "@/lib/api/analyze";
 import { TransactionSankey } from "./TransactionSankey";
 import { RiskAnalysisDrawer } from "./RiskAnalysisDrawer";
+import { PortfolioDrawer } from "./PortfolioDrawer";
+import { ReportDrawer } from "./ReportDrawer";
 
 interface AmlDetailViewProps {
   walletAddress: string;
@@ -18,6 +20,9 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
   const [selectedNetwork, setSelectedNetwork] = useState("eth");
   const [loading, setLoading] = useState(false);
   const [overviewLoading, setOverviewLoading] = useState(false);
+  const [isPortfolioOpen, setIsPortfolioOpen] = useState(false);
+  const [isReportOpen, setIsReportOpen] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
 
   const [selectedIndicator, setSelectedIndicator] = useState<{
     key: string;
@@ -62,6 +67,12 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
       .catch(console.error)
       .finally(() => setOverviewLoading(false));
   }, [token, walletAddress, selectedNetwork]);
+
+  const handleShare = () => {
+    navigator.clipboard.writeText(window.location.href);
+    setShareCopied(true);
+    setTimeout(() => setShareCopied(false), 2000);
+  };
 
   const formatCurrency = (valStr?: string) => {
     if (!valStr) return "-";
@@ -217,21 +228,31 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
 
           <div className="p-6 border-b border-slate-100">
             <div className="grid grid-cols-2 gap-3 mb-3">
-              <button className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 py-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors">
+              <button onClick={() => setIsPortfolioOpen(true)} className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 py-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2Z"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
                 Portfolio
               </button>
-              <button className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 py-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors">
+              <button onClick={() => setIsReportOpen(true)} className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 py-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>
                 Report
               </button>
-              <button className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 py-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors">
+              <button 
+                onClick={() => {
+                  const url = networks.find(n => n.symbol === selectedNetwork)?.scan_site_url;
+                  if (url) window.open(`${url}/address/${walletAddress}`, '_blank');
+                }}
+                className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 py-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+              >
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg>
                 Explorer
               </button>
-              <button className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 py-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors">
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
-                Share
+              <button onClick={handleShare} className={`flex items-center justify-center gap-2 rounded-lg border py-2.5 text-[13px] font-medium transition-colors ${shareCopied ? 'border-green-200 bg-green-50 text-green-600' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
+                {shareCopied ? (
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                ) : (
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+                )}
+                {shareCopied ? 'Copied' : 'Share'}
               </button>
             </div>
             <button className="w-full flex items-center justify-center gap-2 rounded-lg border border-slate-200 py-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors">
@@ -545,6 +566,27 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
           indicator={selectedIndicator} 
           addresses={selectedAddresses} 
           onClose={() => setSelectedIndicator(null)} 
+        />
+      )}
+      
+      {/* Portfolio Drawer */}
+      {isPortfolioOpen && (
+        <PortfolioDrawer
+          walletAddress={walletAddress}
+          network={selectedNetwork}
+          explorerUrl={networks.find(n => n.symbol === selectedNetwork)?.scan_site_url}
+          onClose={() => setIsPortfolioOpen(false)}
+        />
+      )}
+
+      {/* Report Drawer */}
+      {isReportOpen && (
+        <ReportDrawer
+          walletAddress={walletAddress}
+          network={selectedNetwork}
+          amlData={amlData}
+          walletDetail={walletDetail}
+          onClose={() => setIsReportOpen(false)}
         />
       )}
     </div>

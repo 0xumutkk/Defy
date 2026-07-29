@@ -144,3 +144,70 @@ export async function getAnalyzeWalletDetail(token: string | null, address: stri
 
   return response.json();
 }
+
+export interface AnalyzeTokenListResponse {
+  code: number;
+  message: string;
+  data: Array<{
+    network: string;
+    chain_id: number;
+    name: string;
+    symbol: string;
+    contract_address: string;
+    value: number;
+    price: number | null;
+    amount_usd: number;
+  }>;
+}
+
+export async function getAnalyzeTokenList(token: string | null, address: string, network: string = "eth"): Promise<AnalyzeTokenListResponse> {
+  const headers: HeadersInit = {
+    "Content-Type": "application/json",
+  };
+  
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`/api/analyze/dashboard/token_list?address=${address}&network=${network}`, {
+    method: "GET",
+    headers,
+  });
+
+  if (!response.ok) {
+    throw new Error("Failed to fetch analyze token list data");
+  }
+
+  return response.json();
+}
+
+export interface AnalyzeTagsResponse {
+  code: number;
+  message: string;
+  data: Array<{
+    id: string;
+    name: string;
+    tag: string;
+  }>;
+}
+
+export async function getAnalyzeTags(token: string | null): Promise<AnalyzeTagsResponse> {
+  const headers: HeadersInit = {
+    "Content-Type": "application/json",
+  };
+  
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`/api/analyze/dashboard/tags`, {
+    method: "GET",
+    headers,
+  });
+
+  if (!response.ok) {
+    throw new Error("Failed to fetch tags");
+  }
+
+  return response.json();
+}
