@@ -3,7 +3,7 @@
 import React, { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
-import { getLiveAmlList, AmlListItem } from "@/lib/api/liveaml";
+import { getLiveAmlList, AmlListItem, searchLiveAml, deleteLiveAmlWallet } from "@/lib/api/liveaml";
 import { AmlDetailView } from "./AmlDetailView";
 
 function AmlViewContent() {
@@ -17,21 +17,58 @@ function AmlViewContent() {
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
   const [pageCount, setPageCount] = useState(1);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [copiedAddress, setCopiedAddress] = useState<string | null>(null);
+  const [openDropdownAddress, setOpenDropdownAddress] = useState<string | null>(null);
   const limit = 5;
+
+  const handleDelete = async (address: string) => {
+    if (!token) return;
+    try {
+      const res = await deleteLiveAmlWallet(token, address);
+      if (res.code === 0) {
+        setWallets(wallets.filter(w => w.address !== address));
+        setOpenDropdownAddress(null);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchQuery.trim());
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   useEffect(() => {
     if (!token) return;
     setLoading(true);
-    getLiveAmlList(token, page, limit)
-      .then((res) => {
-        if (res.code === 0) {
-          setWallets(res.data || []);
-          setPageCount(res.page_count || 1);
-        }
-      })
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, [token, page, limit]);
+
+    if (debouncedQuery) {
+      searchLiveAml(token, debouncedQuery)
+        .then((res) => {
+          if (res.code === 0) {
+            setWallets(res.data || []);
+            setPageCount(1); // Search results usually don't have pagination or it's just 1 page
+          }
+        })
+        .catch(console.error)
+        .finally(() => setLoading(false));
+    } else {
+      getLiveAmlList(token, page, limit)
+        .then((res) => {
+          if (res.code === 0) {
+            setWallets(res.data || []);
+            setPageCount(res.page_count || 1);
+          }
+        })
+        .catch(console.error)
+        .finally(() => setLoading(false));
+    }
+  }, [token, page, limit, debouncedQuery]);
 
   if (selectedWallet) {
     return (
@@ -124,6 +161,8 @@ function AmlViewContent() {
             </span>
             <input
               type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search wallet addresses..."
               className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-brand focus:ring-1 focus:ring-brand"
             />
@@ -198,21 +237,33 @@ function AmlViewContent() {
                               <span className="font-semibold text-slate-800 font-mono text-[13px]">
                                 {wallet.address.slice(0, 8)}...{wallet.address.slice(-8)}
                               </span>
-                              <button className="text-slate-400 hover:text-slate-600">
-                                <svg
-                                  xmlns="http://www.w3.org/2000/svg"
-                                  width="14"
-                                  height="14"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                >
-                                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-                                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-                                </svg>
+                              <button 
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  navigator.clipboard.writeText(wallet.address);
+                                  setCopiedAddress(wallet.address);
+                                  setTimeout(() => setCopiedAddress(null), 2000);
+                                }}
+                                className="text-slate-400 hover:text-slate-600 transition-colors"
+                              >
+                                {copiedAddress === wallet.address ? (
+                                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-green-500"><polyline points="20 6 9 17 4 12"/></svg>
+                                ) : (
+                                  <svg
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    width="14"
+                                    height="14"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  >
+                                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                                  </svg>
+                                )}
                               </button>
                             </div>
                             <button
@@ -259,8 +310,11 @@ function AmlViewContent() {
                           Inactive
                         </div>
                       </td>
-                      <td className="px-6 py-4 align-middle text-right">
-                        <button className="p-2 text-slate-400 hover:text-slate-600 rounded-md hover:bg-slate-100">
+                      <td className="px-6 py-4 align-middle text-right relative">
+                        <button 
+                          onClick={() => setOpenDropdownAddress(openDropdownAddress === wallet.address ? null : wallet.address)}
+                          className="p-2 text-slate-400 hover:text-slate-600 rounded-md hover:bg-slate-100"
+                        >
                           <svg
                             xmlns="http://www.w3.org/2000/svg"
                             width="20"
@@ -277,6 +331,34 @@ function AmlViewContent() {
                             <circle cx="5" cy="12" r="1" />
                           </svg>
                         </button>
+
+                        {openDropdownAddress === wallet.address && (
+                          <>
+                            <div 
+                              className="fixed inset-0 z-10" 
+                              onClick={() => setOpenDropdownAddress(null)} 
+                            />
+                            <div className="absolute right-6 top-10 z-20 w-40 rounded-lg bg-white shadow-xl border border-slate-100 py-1 text-left">
+                              <button
+                                onClick={() => {
+                                  setOpenDropdownAddress(null);
+                                  const params = new URLSearchParams(searchParams.toString());
+                                  params.set("wallet", wallet.address);
+                                  router.push(`${pathname}?${params.toString()}`);
+                                }}
+                                className="w-full px-4 py-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                              >
+                                View Details
+                              </button>
+                              <button
+                                onClick={() => handleDelete(wallet.address)}
+                                className="w-full px-4 py-2.5 text-[13px] font-medium text-red-600 hover:bg-red-50 flex items-center gap-2"
+                              >
+                                Delete Wallet
+                              </button>
+                            </div>
+                          </>
+                        )}
                       </td>
                     </tr>
                   ))

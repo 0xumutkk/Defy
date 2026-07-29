@@ -34,3 +34,49 @@ export async function getLiveAmlList(
 
   return res.json();
 }
+
+export interface AmlSearchResponse {
+  code: number;
+  message: string;
+  data: AmlListItem[];
+}
+
+export async function searchLiveAml(
+  token: string,
+  searchQuery: string
+): Promise<AmlSearchResponse> {
+  const url = `${BASE_URL}/search/?search=${encodeURIComponent(searchQuery)}`;
+  const res = await fetch(url, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to fetch live AML search: ${res.statusText}`);
+  }
+
+  return res.json();
+}
+
+export async function deleteLiveAmlWallet(
+  token: string,
+  address: string
+): Promise<{ code: number; message: string; data: any }> {
+  const url = `${BASE_URL}/delete/?address=${encodeURIComponent(address)}`;
+  const res = await fetch(url, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to delete live AML wallet: ${res.statusText}`);
+  }
+
+  return res.json();
+}

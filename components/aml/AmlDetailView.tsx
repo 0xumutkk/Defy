@@ -23,6 +23,7 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
   const [isPortfolioOpen, setIsPortfolioOpen] = useState(false);
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
+  const [addressCopied, setAddressCopied] = useState(false);
 
   const [selectedIndicator, setSelectedIndicator] = useState<{
     key: string;
@@ -72,6 +73,12 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
     navigator.clipboard.writeText(window.location.href);
     setShareCopied(true);
     setTimeout(() => setShareCopied(false), 2000);
+  };
+
+  const handleAddressCopy = () => {
+    navigator.clipboard.writeText(walletAddress);
+    setAddressCopied(true);
+    setTimeout(() => setAddressCopied(false), 2000);
   };
 
   const formatCurrency = (valStr?: string) => {
@@ -157,21 +164,25 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
         </h1>
         <div className="flex items-center gap-1 sm:gap-2 rounded-lg bg-slate-50 px-2 py-1 text-[11px] sm:text-[13px] font-mono text-slate-500 border border-slate-100 truncate max-w-[150px] sm:max-w-none">
           <span className="truncate">{walletAddress || "0x51e9d833ecae4e8d9d8be17300aee6d3398c135d"}</span>
-          <button className="text-slate-400 hover:text-slate-600 ml-1 flex-none">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-              <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-            </svg>
+          <button onClick={handleAddressCopy} className="text-slate-400 hover:text-slate-600 ml-1 flex-none transition-colors">
+            {addressCopied ? (
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-green-500"><polyline points="20 6 9 17 4 12"/></svg>
+            ) : (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+              </svg>
+            )}
           </button>
         </div>
       </div>
@@ -228,11 +239,11 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
 
           <div className="p-6 border-b border-slate-100">
             <div className="grid grid-cols-2 gap-3 mb-3">
-              <button onClick={() => setIsPortfolioOpen(true)} className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 py-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors">
+              <button onClick={() => { setIsPortfolioOpen(true); setIsReportOpen(false); setSelectedIndicator(null); }} className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 py-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2Z"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
                 Portfolio
               </button>
-              <button onClick={() => setIsReportOpen(true)} className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 py-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors">
+              <button onClick={() => { setIsReportOpen(true); setIsPortfolioOpen(false); setSelectedIndicator(null); }} className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 py-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition-colors">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>
                 Report
               </button>
@@ -356,7 +367,7 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
                       {riskIndicators.map((item, idx) => (
                         <button 
                           key={idx} 
-                          onClick={() => setSelectedIndicator({ key: item.rawKey, label: item.label, type: 'risk' })}
+                          onClick={() => { setSelectedIndicator({ key: item.rawKey, label: item.label, type: 'risk' }); setIsPortfolioOpen(false); setIsReportOpen(false); }}
                           className="flex items-center justify-between rounded-lg border border-slate-200 p-4 hover:border-slate-300 transition-colors bg-white text-left"
                         >
                           <span className="text-[13px] font-medium text-slate-700">{item.label}</span>
@@ -396,7 +407,7 @@ export function AmlDetailView({ walletAddress, onBack }: AmlDetailViewProps) {
                       {nonRiskIndicators.map((item, idx) => (
                         <button 
                           key={idx} 
-                          onClick={() => setSelectedIndicator({ key: item.rawKey, label: item.label, type: 'non-risk' })}
+                          onClick={() => { setSelectedIndicator({ key: item.rawKey, label: item.label, type: 'non-risk' }); setIsPortfolioOpen(false); setIsReportOpen(false); }}
                           className="flex items-center justify-between rounded-lg border border-slate-200 p-4 hover:border-slate-300 transition-colors bg-white text-left"
                         >
                           <span className="text-[13px] font-medium text-slate-700">{item.label}</span>
