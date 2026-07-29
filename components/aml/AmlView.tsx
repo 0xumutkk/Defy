@@ -38,9 +38,7 @@ function AmlViewContent() {
       <AmlDetailView
         walletAddress={selectedWallet}
         onBack={() => {
-          const params = new URLSearchParams(searchParams.toString());
-          params.delete("wallet");
-          router.push(`${pathname}?${params.toString()}`);
+          router.back();
         }}
       />
     );

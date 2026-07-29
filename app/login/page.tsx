@@ -194,7 +194,8 @@ function SignInForm() {
 function LoginPageContent() {
   const searchParams = useSearchParams();
   const resetToken = searchParams.get("rpt");
-  const { isAuthenticated } = useAuth();
+  const { status } = useAuth();
+  const isAuthenticated = status === "authenticated";
   const router = useRouter();
 
   useEffect(() => {

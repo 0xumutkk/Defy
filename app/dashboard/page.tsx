@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { logout } from "@/store/authSlice";
 import { clearDetail } from "@/store/investigationSlice";
@@ -20,11 +20,15 @@ const NAV_ITEMS = [
   { icon: "👥", label: "Team" },
 ];
 
-export default function DashboardPage() {
+function DashboardPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const pathname = usePathname();
   const dispatch = useAppDispatch();
   const { status, email } = useAuth();
-  const [activeItem, setActiveItem] = useState("Dashboard");
+  
+  const activeItem = searchParams.get("tab") || "Dashboard";
+  
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
@@ -72,7 +76,10 @@ export default function DashboardPage() {
               key={item.label}
               type="button"
               onClick={() => {
-                setActiveItem(item.label);
+                const params = new URLSearchParams(searchParams.toString());
+                params.set("tab", item.label);
+                router.push(`${pathname}?${params.toString()}`);
+                
                 if (item.label !== "Investigations") {
                   dispatch(clearDetail());
                 }
@@ -258,5 +265,13 @@ export default function DashboardPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <Suspense fallback={<div className="flex h-screen w-screen items-center justify-center">Loading...</div>}>
+      <DashboardPageContent />
+    </Suspense>
   );
 }
