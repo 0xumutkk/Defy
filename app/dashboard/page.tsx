@@ -26,9 +26,9 @@ function DashboardPageContent() {
   const pathname = usePathname();
   const dispatch = useAppDispatch();
   const { status, email } = useAuth();
-  
+
   const activeItem = searchParams.get("tab") || "Dashboard";
-  
+
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
@@ -53,10 +53,10 @@ function DashboardPageContent() {
   if (status !== "authenticated") return null;
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#f7f9fb]">
+    <div className="flex h-screen w-screen overflow-hidden print:overflow-visible print:h-auto print:bg-white bg-[#f7f9fb]">
       {/* Sidebar */}
       <div
-        className={`flex flex-none flex-col overflow-hidden border-r border-slate-200 bg-white transition-all duration-200 ${sidebarOpen ? "w-[260px]" : "w-0 border-r-0"
+        className={`print:hidden flex flex-none flex-col overflow-hidden border-r border-slate-200 bg-white transition-all duration-200 ${sidebarOpen ? "w-[260px]" : "w-0 border-r-0"
           }`}
       >
         <div className="flex w-[260px] items-center gap-2.5 border-b border-slate-100 px-5 py-5">
@@ -79,14 +79,14 @@ function DashboardPageContent() {
                 const params = new URLSearchParams(searchParams.toString());
                 params.set("tab", item.label);
                 router.push(`${pathname}?${params.toString()}`);
-                
+
                 if (item.label !== "Investigations") {
                   dispatch(clearDetail());
                 }
               }}
               className={`mb-0.5 flex w-full cursor-pointer items-center gap-2.5 rounded-md px-3 py-2 text-left text-[13.5px] font-medium ${activeItem === item.label
-                  ? "bg-brand-50 text-brand"
-                  : "text-slate-700 hover:bg-slate-50"
+                ? "bg-brand-50 text-brand"
+                : "text-slate-700 hover:bg-slate-50"
                 }`}
             >
               <span className="w-[18px] flex-none text-center text-base">
@@ -104,8 +104,8 @@ function DashboardPageContent() {
       </div>
 
       {/* Main */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="relative flex h-[68px] flex-none items-center justify-between border-b border-slate-200 bg-white px-7">
+      <div className="flex min-w-0 flex-1 flex-col print:overflow-visible print:block">
+        <div className="print:hidden relative flex h-[68px] flex-none items-center justify-between border-b border-slate-200 bg-white px-7">
           {!sidebarOpen && (
             <div className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2.5">
               <Image

@@ -100,14 +100,12 @@ export function TokenPicker() {
                     key={`${t.symbol}-${t.contract_address}-${t.network}-${i}`}
                     type="button"
                     onClick={() => handleSelectToken(t.symbol, t.contract_address, t.network)}
-                    className={`flex w-full items-center gap-2.5 px-3.5 py-2 text-left transition-colors ${
-                      isActive ? "bg-brand-50 text-brand" : "text-slate-700 hover:bg-slate-50"
-                    }`}
+                    className={`flex w-full items-center gap-2.5 px-3.5 py-2 text-left transition-colors ${isActive ? "bg-brand-50 text-brand" : "text-slate-700 hover:bg-slate-50"
+                      }`}
                   >
                     <div
-                      className={`flex h-6 w-6 flex-none items-center justify-center rounded-full text-[10px] font-bold ${
-                        isActive ? "bg-brand text-white" : "bg-slate-100 text-slate-500"
-                      }`}
+                      className={`flex h-6 w-6 flex-none items-center justify-center rounded-full text-[10px] font-bold ${isActive ? "bg-brand text-white" : "bg-slate-100 text-slate-500"
+                        }`}
                     >
                       ✦
                     </div>
@@ -141,14 +139,12 @@ export function TokenPicker() {
                     key={`${t.symbol}-${t.contract_address}-${t.network}-${i}`}
                     type="button"
                     onClick={() => handleSelectToken(t.symbol, t.contract_address, t.network)}
-                    className={`flex w-full items-center gap-2.5 px-3.5 py-2 text-left transition-colors ${
-                      isActive ? "bg-brand-50 text-brand" : "text-slate-700 hover:bg-slate-50"
-                    }`}
+                    className={`flex w-full items-center gap-2.5 px-3.5 py-2 text-left transition-colors ${isActive ? "bg-brand-50 text-brand" : "text-slate-700 hover:bg-slate-50"
+                      }`}
                   >
                     <div
-                      className={`flex h-6 w-6 flex-none items-center justify-center rounded-full text-[10px] font-bold ${
-                        isActive ? "bg-brand text-white" : "bg-slate-100 text-slate-500"
-                      }`}
+                      className={`flex h-6 w-6 flex-none items-center justify-center rounded-full text-[10px] font-bold ${isActive ? "bg-brand text-white" : "bg-slate-100 text-slate-500"
+                        }`}
                     >
                       {(t.symbol?.[0] ?? "?").toUpperCase()}
                     </div>

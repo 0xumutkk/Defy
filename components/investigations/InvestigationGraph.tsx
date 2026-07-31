@@ -112,8 +112,8 @@ function InvestigationGraphInner({
         });
       return [...updated, ...added];
     });
-  // Yalnızca initialNodes/initialEdges referansı değiştiğinde çalış
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Yalnızca initialNodes/initialEdges referansı değiştiğinde çalış
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialNodes, initialEdges]);
 
   return (
@@ -170,18 +170,18 @@ export function InvestigationGraph() {
       // Update positions for all existing graph_data entries based on the unified nodes
       for (const g of graphPayload.graph_data) {
         const address = g.address.toLowerCase();
-          
-      // Skip cluster nodes in the save payload to bypass backend address validation errors
+
+        // Skip cluster nodes in the save payload to bypass backend address validation errors
         if (address.startsWith("cluster:")) {
           continue;
         }
-     
-        
+
+
         const activeNode = currentNodes.find((n) => n.id === address);
         if (activeNode) {
           const fallbackNetStr = activeNode.data.network || "";
           const fallbackPrimary = fallbackNetStr.includes(",") ? fallbackNetStr.split(",")[0].trim() : fallbackNetStr;
-          
+
           graphData.push({
             ...g,
             network: normalizeNetworkCode(g.network) || normalizeNetworkCode(fallbackPrimary) || "",
@@ -198,7 +198,7 @@ export function InvestigationGraph() {
       // Add any nodes that are actively on screen but didn't exist in graphPayload.graph_data at all
       for (const n of currentNodes) {
         const address = n.id;
-        
+
         if (address.startsWith("cluster:")) continue;
 
         if (!updatedAddresses.has(address)) {

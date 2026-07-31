@@ -168,11 +168,10 @@ export function InvestigationList() {
                   return (
                     <div
                       key={item.id}
-                      className={`group relative flex flex-col justify-between rounded-xl border p-5 transition-all duration-200 ${
-                        isSelected
+                      className={`group relative flex flex-col justify-between rounded-xl border p-5 transition-all duration-200 ${isSelected
                           ? "border-brand bg-brand-50/30 shadow-md ring-1 ring-brand"
                           : "border-slate-200/80 bg-white shadow-sm hover:border-slate-300 hover:shadow-md"
-                      }`}
+                        }`}
                     >
                       <div>
                         {/* Top Row: ID badge */}
@@ -202,11 +201,10 @@ export function InvestigationList() {
                           type="button"
                           onClick={() => handleSelect(item.id)}
                           disabled={detailLoading}
-                          className={`flex w-full items-center justify-center gap-2 rounded-lg py-2 text-xs font-semibold transition-all ${
-                            isSelected
+                          className={`flex w-full items-center justify-center gap-2 rounded-lg py-2 text-xs font-semibold transition-all ${isSelected
                               ? "bg-brand text-white shadow"
                               : "bg-slate-50 text-slate-700 group-hover:bg-brand group-hover:text-white"
-                          } disabled:opacity-50`}
+                            } disabled:opacity-50`}
                         >
                           {isItemLoading ? (
                             <>
